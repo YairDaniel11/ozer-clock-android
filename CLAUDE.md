@@ -1,0 +1,29 @@
+# CLAUDE.md
+
+This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
+
+# עוזר אישי - שעון
+
+שעון מעורר וטיימרים בעברית, אופליין, מאנדרואיד 4.4 עד 16 (Java, minSdk 19, compileSdk/targetSdk 36, בלי AndroidX, ממשק בקוד בלי XML, RTL, מתאים למכשירי מקשים). אפליקציה נלווית ל"עוזר אישי" (`C:\Users\HP\Desktop\מאגרי גיטאב\אפליקציות\עוזר אישי`, אפיון ב-`docs/ecosystem.md` שם, פרק 3), אבל **עובדת מלאה גם בלי העוזר**. מזהה: `il.ozerishi.clock`. כל התקשורת עם המשתמש וכל הטקסטים באפליקציה - בעברית בלבד.
+
+## בנייה והרצה
+- רק ב-GitHub Actions (`.github/workflows/build.yml`). לא לבנות מקומית ולא להוריד SDK/NDK/JDK/Gradle. בדיקות יחידה ב-JVM (`app/src/test`, JUnit 4) ב-job `test`; ה-job `app` תלוי בו.
+- **push ל-main בונה ובודק בלבד, וה-APK עולה כ-artifact (`ozer-clock`). אין Release ואין תגיות בלי אישור מפורש של המשתמש**: שלב ה-Release ב-workflow רץ רק ב-`workflow_dispatch` ידני - לא להפעיל.
+- לעקוב אחרי הבנייה: `gh run list -L 1`, `gh run view <id> --log-failed`. הרשת (NetFree) מנתקת לפעמים - לנסות שוב.
+- AGP 8.9.1, Gradle 8.11.1 (בלי wrapper). ה-APK נקרא `ozer-clock.apk` (`outputFileName` = שם הפרויקט) - לא לשנות.
+- `testOptions.unitTests.returnDefaultValues = true`: מחלקות אנדרואיד (כולל org.json) הן סטאבים - לבדוק רק פונקציות טהורות (`Schedule`, `Ring`, `HebDate`...).
+- חתימה: `app/debug.keystore` (העתק של המפתח של "עוזר אישי", סיסמה android, alias androiddebugkey) - **חובה**, כי ההרשאה `il.ozerishi.permission.LINK` היא מסוג signature ועובדת רק בין אפליקציות שנחתמו באותו מפתח.
+- API: לוודא מול API 19; כל קריאה חדשה יותר - מאחורי `Build.VERSION.SDK_INT`, ובלי מתודות Java 8+ (`Math.floorDiv` ועוד).
+
+## ארכיטקטורה
+- אירוע AlarmManager **אחד** בכל רגע: `Scheduler.update` מחשב מחדש את הקרוב מכולם (שעון/נודניק/טיימר) אחרי כל שינוי ובכל אתחול/שינוי שעה/עדכון. 21+ `setAlarmClock`, 23+ `setExactAndAllowWhileIdle`, 19 `setExact`; 31+ בלי הרשאת מדויק - נפילה ל-`setAndAllowWhileIdle`.
+- `Alarm`/`Timer` - נתונים; `Schedule.next` - חישוב טהור של המופע הבא (שעון קיר, בטוח למעבר שעון קיץ, ימי חול בלבד לפי הלוח העברי, זמני היום, דילוג). `Store` - `files/clock.json`, מסונכרן, מחזיר עותקים; שינוי רק דרך `edit`. `Clock` - ה-facade: כל שינוי עובר `Clock.changed` (תזמון + גיבוי + מסכים).
+- צלצול: `AlarmReceiver` -> `Clock.fire` -> `RingService` (foreground specialUse, תור, MediaPlayer על STREAM_ALARM, רטט, עוצמה עולה, השתקה אוטומטית) + `RingActivity` (מעל מסך הנעילה; מקשים: ✱/ספרות = נודניק, # = ביטול). שעון שאיחר יותר מ-15 דקות - התראת "פוספס" ולא צלצול.
+- `Backup` - `Ozer/clock-backup.json` (מפתח חדש ב-`Prefs` - להוסיף ל-`Backup.EXCLUDED` אם הוא מצב מכשיר). `Root` - שלב אופציונלי (su): גיבוי/ייבוא/השבתת השעון המקורי.
+- `ApiActivity` - הכוונים הסטנדרטיים של AlarmClock (SET_ALARM וכו'). `Link` (חיבור לעוזר) - ראו `docs/link.md`.
+- קבצים שהועתקו מ"עוזר אישי" (commit 9f4977b): `Ui`, `HebDate`, `Holidays`, `Zmanim`, `SunTimes`, `Files` (חלקי), `Updater`. תיקון בהם - לשקול להחיל גם שם (הערה בראש כל קובץ).
+
+## מלכודות
+- `setBackgroundResource` מאפס padding; `nextFocusLeft/Right` פיזיים ולא מתהפכים ב-RTL.
+- אין תמיכה ב-Direct Boot: על מכשיר מוצפן (FBE) שעון שמגיע לפני הפתיחה הראשונה אחרי אתחול לא יצלצל עד שהמכשיר ננעל/נפתח.
+- אין push לריפו של "עוזר אישי" משם, ולא לערוך אותו מכאן.

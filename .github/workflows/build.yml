@@ -76,8 +76,10 @@ jobs:
           name: ozer-clock
           path: app/build/outputs/apk/debug/*.apk
 
+      # פרסום Release מותר רק בהרצה ידנית (workflow_dispatch), ורק באישור מפורש של המשתמש.
+      # ב-push רגיל נבנה ונבדק בלבד, וה-APK עולה כ-artifact.
       - name: Publish to GitHub Release
-        if: github.event_name != 'pull_request'
+        if: github.event_name == 'workflow_dispatch'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |

@@ -29,7 +29,7 @@ final class Backup {
 
     /** מפתחות ב-Prefs שאינם הגדרות (מצב של המכשיר הזה) - לא נכנסים לגיבוי. */
     static final String[] EXCLUDED = {"asked_perm", "offered_restore", "update_check", "update_later_tag",
-            "update_later_at", "last_timer"};
+            "update_later_at", "last_timer", "root_disabled"};
 
     private static final Handler main = new Handler(Looper.getMainLooper());
     private static Context appCtx;

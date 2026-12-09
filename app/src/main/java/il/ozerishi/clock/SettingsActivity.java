@@ -263,7 +263,7 @@ public final class SettingsActivity extends Activity {
     }
 
     private void about() {
-        File log = Files.logFile();
+        java.io.File log = Files.logFile();
         ui.message("שעון " + Updater.current(this),
                 "שעון מעורר וטיימרים בעברית, אופליין, מאנדרואיד 4.4.\n"
                         + "אפליקציה נלווית ל\"עוזר אישי\": כשהעוזר מותקן אפשר לנהל את השעונים בקול (\"מה השעון הבא\", "
@@ -271,13 +271,5 @@ public final class SettingsActivity extends Activity {
                         + "זמני היום: חישוב אסטרונומי כללי בגובה פני הים - לא תחליף ללוח זמנים מוסמך.\n\n"
                         + "קוד פתוח: github.com/YairDaniel11/ozer-clock-android\n"
                         + (log != null ? "לוג: " + log.getAbsolutePath() : ""), true);
-    }
-
-    @Override public boolean onKeyDown(int code, KeyEvent e) {
-        return super.onKeyDown(code, e);
-    }
-
-    private static final class File extends java.io.File {
-        File(String p) { super(p); }
     }
 }
