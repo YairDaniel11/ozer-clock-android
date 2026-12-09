@@ -8,7 +8,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## בנייה והרצה
 - רק ב-GitHub Actions (`.github/workflows/build.yml`). לא לבנות מקומית ולא להוריד SDK/NDK/JDK/Gradle. בדיקות יחידה ב-JVM (`app/src/test`, JUnit 4) ב-job `test`; ה-job `app` תלוי בו.
-- **push ל-main בונה ובודק בלבד, וה-APK עולה כ-artifact (`ozer-clock`). אין Release ואין תגיות בלי אישור מפורש של המשתמש**: שלב ה-Release ב-workflow רץ רק ב-`workflow_dispatch` ידני - לא להפעיל.
+- **כל push ל-main מפרסם Release בשם `v1.N`** (N = מספר תגיות `v1.*` שכבר קיימות; הראשונה v1.0), עם `ozer-clock.apk`. `versionName` זהה, `versionCode` = מספר הריצה. הוחלט במפורש ע"י המשתמש; pull request בונה בלבד.
 - לעקוב אחרי הבנייה: `gh run list -L 1`, `gh run view <id> --log-failed`. הרשת (NetFree) מנתקת לפעמים - לנסות שוב.
 - AGP 8.9.1, Gradle 8.11.1 (בלי wrapper). ה-APK נקרא `ozer-clock.apk` (`outputFileName` = שם הפרויקט) - לא לשנות.
 - `testOptions.unitTests.returnDefaultValues = true`: מחלקות אנדרואיד (כולל org.json) הן סטאבים - לבדוק רק פונקציות טהורות (`Schedule`, `Ring`, `HebDate`...).

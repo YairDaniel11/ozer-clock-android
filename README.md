@@ -16,7 +16,7 @@
 ההרשאה `il.ozerishi.permission.LINK` (signature) - רק אפליקציות שנחתמו באותו מפתח. החוזה המלא ב-[docs/link.md](docs/link.md).
 
 ## בנייה
-רק ב-GitHub Actions (בדיקות יחידה + `assembleDebug`). ה-APK עולה כ-artifact בשם `ozer-clock`; פרסום גרסה (Release) רק בהרצה ידנית של ה-workflow ובאישור מפורש.
+רק ב-GitHub Actions (בדיקות יחידה + `assembleDebug`). כל push ל-main מפרסם גרסה חדשה (v1.0, v1.1...) עם `ozer-clock.apk`.
 
 ## מגבלות ידועות
 - אין תמיכה ב-Direct Boot: שעון שמגיע אחרי אתחול לפני הפתיחה הראשונה של המכשיר לא יצלצל עד שיפתח.
