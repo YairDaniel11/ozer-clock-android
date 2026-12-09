@@ -93,8 +93,6 @@ public final class EditActivity extends Activity {
         sv.addView(list);
         root.addView(sv, Ui.lp(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f));
 
-        LinearLayout buttons = ui.row();
-        buttons.setPadding(ui.dp(12), ui.dp(6), ui.dp(12), ui.dp(8));
         TextView save = ui.filled("שמירה");
         save.setOnClickListener(new View.OnClickListener() {
             @Override public void onClick(View v) { save(); }
@@ -103,9 +101,8 @@ public final class EditActivity extends Activity {
         cancel.setOnClickListener(new View.OnClickListener() {
             @Override public void onClick(View v) { finish(); }
         });
-        buttons.addView(save, ui.margins(Ui.lp(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f), 0, 0, 8, 0));
-        buttons.addView(cancel, Ui.lp(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
-        root.addView(buttons, Ui.lp(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+        // שמירה משמאל, ביטול מימין
+        root.addView(ui.bar(save, cancel), Ui.lp(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
         setContentView(root);
         fill();
     }

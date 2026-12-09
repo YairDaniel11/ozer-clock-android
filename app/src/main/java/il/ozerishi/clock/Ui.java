@@ -263,6 +263,35 @@ final class Ui {
         return l;
     }
 
+    /**
+     * שורת כפתורים לחלון: כל הכפתורים באותו רוחב ומתחלקים על כל הרוחב. הסדר משמאל לימין (פריסה קבועה,
+     * בלי קשר לכיוון הטקסט): אישור/שמירה משמאל, כפתור נוסף באמצע, ביטול מימין.
+     */
+    LinearLayout bar(TextView... leftToRight) {
+        LinearLayout b = row();
+        if (Build.VERSION.SDK_INT >= 17) b.setLayoutDirection(View.LAYOUT_DIRECTION_LTR);
+        b.setPadding(dp(16), dp(4), dp(16), dp(4));
+        for (int i = 0; i < leftToRight.length; i++) {
+            LinearLayout.LayoutParams p = lp(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
+            p.setMargins(i == 0 ? 0 : dp(4), 0, i == leftToRight.length - 1 ? 0 : dp(4), 0);
+            leftToRight[i].setPadding(dp(8), dp(8), dp(8), dp(8));
+            b.addView(leftToRight[i], p);
+        }
+        return b;
+    }
+
+    /** כפתור "ביטול" שסוגר את החלון (ומריץ onCancel אם יש). */
+    TextView cancelButton(final Dialog d, final Runnable onCancel) {
+        TextView c = tonal("ביטול");
+        c.setOnClickListener(new View.OnClickListener() {
+            @Override public void onClick(View v) {
+                d.dismiss();
+                if (onCancel != null) onCancel.run();
+            }
+        });
+        return c;
+    }
+
     LinearLayout card(int fill) {
         LinearLayout l = column();
         l.setBackgroundDrawable(shape(fill, 22));
@@ -378,10 +407,7 @@ final class Ui {
         ok.setOnClickListener(new View.OnClickListener() {
             @Override public void onClick(View v) { d.dismiss(); }
         });
-        FrameLayout wrap = new FrameLayout(ctx);
-        wrap.setPadding(dp(16), dp(4), dp(16), dp(4));
-        wrap.addView(ok, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.END));
-        inner.addView(wrap);
+        inner.addView(bar(ok));
         d.show();
         if (fromTop) {
             sv.requestFocus();
@@ -422,14 +448,7 @@ final class Ui {
                 if (onNo != null) onNo.run();
             }
         });
-        LinearLayout buttons = row();
-        buttons.setGravity(Gravity.END);
-        buttons.setPadding(dp(16), dp(4), dp(16), dp(4));
-        LinearLayout.LayoutParams gap = lp(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-        gap.setMargins(0, 0, dp(8), 0);
-        buttons.addView(ok, gap);
-        buttons.addView(later);
-        inner.addView(buttons);
+        inner.addView(bar(ok, later));
         d.show();
         ok.requestFocus();
         return d;
@@ -460,10 +479,7 @@ final class Ui {
             p.dialog.setOnCancelListener(new android.content.DialogInterface.OnCancelListener() {
                 @Override public void onCancel(android.content.DialogInterface di) { onCancel.run(); }
             });
-            FrameLayout wrap = new FrameLayout(ctx);
-            wrap.setPadding(dp(16), dp(4), dp(16), dp(4));
-            wrap.addView(stop, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.END));
-            inner.addView(wrap);
+            inner.addView(bar(stop));
         }
         p.dialog.show();
         return p;
@@ -498,9 +514,7 @@ final class Ui {
                 cb.onText(e.getText().toString().trim());
             }
         });
-        LinearLayout buttons = row();
-        buttons.setGravity(Gravity.END);
-        buttons.setPadding(dp(16), dp(4), dp(16), dp(4));
+        TextView cancel = cancelButton(d, null);
         if (altLabel != null) {
             TextView other = tonal(altLabel);
             other.setOnClickListener(new View.OnClickListener() {
@@ -509,14 +523,10 @@ final class Ui {
                     alt.run();
                 }
             });
-            LinearLayout.LayoutParams gap = lp(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-            gap.setMargins(0, 0, dp(8), 0);
-            buttons.addView(ok, gap);
-            buttons.addView(other);
+            inner.addView(bar(ok, other, cancel));
         } else {
-            buttons.addView(ok);
+            inner.addView(bar(ok, cancel));
         }
-        inner.addView(buttons);
         d.show();
         e.requestFocus();
         return d;
@@ -592,10 +602,7 @@ final class Ui {
         ok.setOnClickListener(new View.OnClickListener() {
             @Override public void onClick(View v) { d.dismiss(); }
         });
-        FrameLayout wrap = new FrameLayout(ctx);
-        wrap.setPadding(dp(16), dp(4), dp(16), dp(4));
-        wrap.addView(ok, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.END));
-        inner.addView(wrap);
+        inner.addView(bar(ok));
         d.show();
         // מיקוד ראשון למעלה (ולא בכפתור הסגירה שבסוף), כדי שהחלון לא ייפתח גלול לסוף
         View first = firstFocusable(inner);

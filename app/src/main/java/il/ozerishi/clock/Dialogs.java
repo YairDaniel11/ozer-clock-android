@@ -14,6 +14,7 @@ import android.view.Window;
 import android.widget.EditText;
 import android.widget.FrameLayout;
 import android.widget.LinearLayout;
+import android.widget.NumberPicker;
 import android.widget.ScrollView;
 import android.widget.TextView;
 
@@ -73,13 +74,6 @@ final class Dialogs {
         return d;
     }
 
-    private static LinearLayout buttons(Ui ui) {
-        LinearLayout b = ui.row();
-        b.setGravity(Gravity.END);
-        b.setPadding(ui.dp(16), ui.dp(4), ui.dp(16), ui.dp(4));
-        return b;
-    }
-
     /** בחירה מרובה (למשל ימים בשבוע): אישור במקש על שורה מסמן/מבטל; "אישור" שומר. */
     static Dialog multi(final Ui ui, Context ctx, String title, final String[] items, final boolean[] checked,
                         final Runnable onOk) {
@@ -118,12 +112,10 @@ final class Dialogs {
                 onOk.run();
             }
         });
-        LinearLayout b = buttons(ui);
-        b.addView(ok);
-        inner.addView(b);
         ScrollView sv = new ScrollView(ctx);
         sv.addView(inner);
         holder[0] = base(ui, ctx, title, sv);
+        inner.addView(ui.bar(ok, ui.cancelButton(holder[0], null)));
         holder[0].show();
         if (first != null) first.requestFocus();
         return holder[0];
@@ -189,12 +181,10 @@ final class Dialogs {
                 cb.onTimer(s, label.getText().toString().trim());
             }
         });
-        LinearLayout b = buttons(ui);
-        b.addView(ok);
-        inner.addView(b);
         ScrollView sv = new ScrollView(ctx);
         sv.addView(inner);
         holder[0] = base(ui, ctx, "טיימר חדש", sv);
+        inner.addView(ui.bar(ok, ui.cancelButton(holder[0], null)));
         holder[0].show();
         len.requestFocus();
         len.selectAll();
@@ -226,51 +216,38 @@ final class Dialogs {
         void onTime(int minutes);
     }
 
-    /** בחירת שעה במקשים: "6:30", "0630", "630" או "6". altLabel/alt - כפתור נוסף (למשל "לפי זמני היום"). */
+    /**
+     * בחירת שעה במחוון: שני גלגלים (שעות ודקות) - גוללים למעלה/למטה, או חיצים במקשים. אפשר גם להקליד.
+     * altLabel/alt - כפתור נוסף (למשל "לפי זמני היום").
+     */
     static Dialog time(final Ui ui, Context ctx, String title, int minutes, final OnTime cb, String altLabel, final Runnable alt) {
         LinearLayout inner = ui.column();
-        final EditText e = field(ui, ctx, minutes >= 0 ? Schedule.hm(minutes / 60, minutes % 60) : "");
-        e.setInputType(InputType.TYPE_CLASS_PHONE);
-        e.setHint("למשל 6:30 או 0630");
-        e.setGravity(Gravity.CENTER);
-        e.setTextSize(TypedValue.COMPLEX_UNIT_SP, 28);
-        inner.addView(e, fieldLp(ui));
-        TextView hint = ui.text("כתוב שעה בספרות: 630 = 6:30, 1945 = 19:45 (✱ = נקודתיים)", 13, ui.onSurfaceVariant, false);
-        hint.setPadding(ui.dp(16), 0, ui.dp(16), ui.dp(4));
-        inner.addView(hint);
-        final TextView err = ui.text("", 14, ui.error, false);
-        err.setPadding(ui.dp(16), 0, ui.dp(16), 0);
-        err.setVisibility(View.GONE);
-        inner.addView(err);
+        int m0 = minutes >= 0 ? minutes : 6 * 60 + 30;
+        final NumberPicker hp = picker(ui, ctx, 23, m0 / 60);
+        final NumberPicker mp = picker(ui, ctx, 59, m0 % 60);
+        LinearLayout wheels = ui.row();
+        wheels.setGravity(Gravity.CENTER);
+        // שעות משמאל ודקות מימין (6:30), בלי קשר לכיוון הטקסט
+        if (Build.VERSION.SDK_INT >= 17) wheels.setLayoutDirection(View.LAYOUT_DIRECTION_LTR);
+        TextView colon = ui.text(":", 32, ui.onSurface, true);
+        colon.setPadding(ui.dp(8), 0, ui.dp(8), 0);
+        wheels.addView(hp);
+        wheels.addView(colon);
+        wheels.addView(mp);
+        inner.addView(wheels, Ui.lp(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
         final Dialog[] holder = new Dialog[1];
         TextView ok = ui.filled("אישור");
         ok.setOnClickListener(new View.OnClickListener() {
             @Override public void onClick(View v) {
-                int m = Prefs.parseTime(e.getText().toString());
-                if (m < 0) {
-                    err.setText("שעה לא תקינה");
-                    err.setVisibility(View.VISIBLE);
-                    e.requestFocus();
-                    return;
-                }
+                // מי שהקליד ערך בגלגל - מאשרים אותו לפני הקריאה
+                hp.clearFocus();
+                mp.clearFocus();
                 holder[0].dismiss();
-                cb.onTime(m);
+                cb.onTime(hp.getValue() * 60 + mp.getValue());
             }
         });
-        e.setOnEditorActionListener(new TextView.OnEditorActionListener() {
-            @Override public boolean onEditorAction(TextView v, int actionId, android.view.KeyEvent ev) {
-                if (ev != null && ev.getAction() != android.view.KeyEvent.ACTION_DOWN) return true;
-                int m = Prefs.parseTime(e.getText().toString());
-                if (m < 0) return false;
-                holder[0].dismiss();
-                cb.onTime(m);
-                return true;
-            }
-        });
-        LinearLayout b = buttons(ui);
-        LinearLayout.LayoutParams gap = Ui.lp(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-        gap.setMargins(0, 0, ui.dp(8), 0);
-        b.addView(ok, gap);
+        holder[0] = base(ui, ctx, title, inner);
+        TextView cancel = ui.cancelButton(holder[0], null);
         if (altLabel != null) {
             TextView other = ui.tonal(altLabel);
             other.setOnClickListener(new View.OnClickListener() {
@@ -279,14 +256,28 @@ final class Dialogs {
                     alt.run();
                 }
             });
-            b.addView(other);
+            inner.addView(ui.bar(ok, other, cancel));
+        } else {
+            inner.addView(ui.bar(ok, cancel));
         }
-        inner.addView(b);
-        holder[0] = base(ui, ctx, title, inner);
         holder[0].show();
-        e.requestFocus();
-        e.selectAll();
+        hp.requestFocus();
         return holder[0];
+    }
+
+    private static NumberPicker picker(Ui ui, Context ctx, int max, int value) {
+        NumberPicker p = new NumberPicker(ctx);
+        p.setMinValue(0);
+        p.setMaxValue(max);
+        p.setValue(value);
+        p.setWrapSelectorWheel(true);
+        p.setFormatter(new NumberPicker.Formatter() {
+            @Override public String format(int v) {
+                return String.format(java.util.Locale.ROOT, "%02d", v);
+            }
+        });
+        p.setLayoutParams(new LinearLayout.LayoutParams(ui.dp(90), ViewGroup.LayoutParams.WRAP_CONTENT));
+        return p;
     }
 
     /** כרטיס אזהרה עם כפתור (הרשאה חסרה וכו'). */
