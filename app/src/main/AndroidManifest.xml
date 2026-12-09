@@ -110,6 +110,13 @@
                 android:value="Alarm clock ringing: plays the alarm sound and vibration until dismissed" />
         </service>
 
+        <!-- חיבור ל"עוזר אישי": רק אפליקציות שנחתמו באותו מפתח (הרשאת signature) -->
+        <provider
+            android:name=".Link"
+            android:authorities="il.ozerishi.clock.link"
+            android:exported="true"
+            android:permission="il.ozerishi.permission.LINK" />
+
         <!-- מגיש את קובץ העדכון למתקין (אנדרואיד 7+) -->
         <provider
             android:name=".Updater$ApkProvider"
