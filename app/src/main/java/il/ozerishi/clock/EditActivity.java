@@ -169,10 +169,10 @@ public final class EditActivity extends Activity {
                         });
                     }
                 });
-        Dialogs.row(ui, list, "כשהטלפון בשקט או ברטט", Ring.M_NAMES[Json.clamp(a.ringMode, 0, Ring.M_NAMES.length - 1)],
+        Dialogs.row(ui, list, "כשהטלפון על רטט או שקט (לשעון הזה)", Ring.M_NAMES[Json.clamp(a.ringMode, 0, Ring.M_NAMES.length - 1)],
                 new View.OnClickListener() {
                     @Override public void onClick(View v) {
-                        ui.choose("כשהטלפון בשקט או ברטט", Ring.M_NAMES, a.ringMode, new Ui.OnChoose() {
+                        ui.choose("כשהטלפון על רטט או שקט", Ring.M_NAMES, a.ringMode, new Ui.OnChoose() {
                             @Override public void onChoose(int i) {
                                 a.ringMode = i;
                                 fill();
@@ -186,9 +186,15 @@ public final class EditActivity extends Activity {
                 fill();
             }
         });
-        Dialogs.row(ui, list, "שמירת ההגדרות האלה כברירת מחדל", "לשעונים חדשים (בלי השעה והתווית)", new View.OnClickListener() {
-            @Override public void onClick(View v) { saveDefaults(); }
-        });
+        if (prevDefaults == null) {
+            Dialogs.row(ui, list, "שמירת ההגדרות האלה כברירת מחדל", "לשעונים חדשים (בלי השעה והתווית)", new View.OnClickListener() {
+                @Override public void onClick(View v) { saveDefaults(); fill(); }
+            });
+        } else {
+            Dialogs.row(ui, list, "ביטול ברירת המחדל שנשמרה", "חזרה להגדרה הקודמת לשעונים חדשים", new View.OnClickListener() {
+                @Override public void onClick(View v) { undoDefaults(); fill(); }
+            });
+        }
         if (!isNew) {
             Dialogs.row(ui, list, "מחיקת השעון", "", new View.OnClickListener() {
                 @Override public void onClick(View v) { delete(); }
@@ -401,7 +407,29 @@ public final class EditActivity extends Activity {
         finish();
     }
 
+    /** ברירות המחדל שהיו לפני השמירה האחרונה (לביטול); null = לא נשמר כלום במסך הזה. */
+    private Object[] prevDefaults;
+
+    private void undoDefaults() {
+        Object[] p = prevDefaults;
+        if (p == null) return;
+        prevDefaults = null;
+        Prefs.setDefDays(this, (Integer) p[0]);
+        Prefs.setDefNoRest(this, (Boolean) p[1]);
+        Prefs.setDefCholHamoed(this, (Boolean) p[2]);
+        Prefs.setDefSound(this, (String) p[3], (String) p[4]);
+        Prefs.setDefVibrate(this, (Boolean) p[5]);
+        Prefs.setDefSnooze(this, (Integer) p[6]);
+        Prefs.setDefSilence(this, (Integer) p[7]);
+        Prefs.setDefRingMode(this, (Integer) p[8]);
+        Backup.auto(this);
+        Toast.makeText(this, "ברירת המחדל חזרה להגדרה הקודמת", Toast.LENGTH_SHORT).show();
+    }
+
     private void saveDefaults() {
+        prevDefaults = new Object[]{Prefs.defDays(this), Prefs.defNoRest(this), Prefs.defCholHamoed(this),
+                Prefs.defSound(this), Prefs.defSoundTitle(this), Prefs.defVibrate(this), Prefs.defSnooze(this),
+                Prefs.defSilence(this), Prefs.defRingMode(this)};
         Prefs.setDefDays(this, a.days);
         Prefs.setDefNoRest(this, a.noRest);
         Prefs.setDefCholHamoed(this, a.cholHamoed);

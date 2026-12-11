@@ -274,7 +274,10 @@ final class Ui {
         for (int i = 0; i < leftToRight.length; i++) {
             LinearLayout.LayoutParams p = lp(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
             p.setMargins(i == 0 ? 0 : dp(4), 0, i == leftToRight.length - 1 ? 0 : dp(4), 0);
-            leftToRight[i].setPadding(dp(8), dp(8), dp(8), dp(8));
+            leftToRight[i].setPadding(dp(6), dp(8), dp(6), dp(8));
+            // כיתוב ארוך יורד לשורה שנייה במקום להיחתך
+            leftToRight[i].setSingleLine(false);
+            leftToRight[i].setMaxLines(2);
             b.addView(leftToRight[i], p);
         }
         return b;

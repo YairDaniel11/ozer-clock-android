@@ -555,6 +555,10 @@ public final class MainActivity extends Activity implements Clock.Listener {
                 }
                 return true;
             }
+            case KeyEvent.KEYCODE_DPAD_LEFT:
+            case KeyEvent.KEYCODE_DPAD_RIGHT:
+                if (sideNav(code == KeyEvent.KEYCODE_DPAD_LEFT)) return true;
+                break;
             case KeyEvent.KEYCODE_BACK:
                 if (selecting) {
                     exitSelection();
@@ -565,6 +569,32 @@ public final class MainActivity extends Activity implements Clock.Listener {
                 break;
         }
         return super.onKeyDown(code, e);
+    }
+
+    /**
+     * ניווט צדדי במכשיר מקשים, כדי לא לגלול על כל הרשימה: משורה, שמאלה = הכפתור שלה (פעיל/כבוי או ביטול),
+     * ימינה = כפתור ההוספה; מהכפתור שלה, ימינה = חזרה לשורה, שמאלה = כפתור ההוספה; מכפתור ההוספה, לשוניות.
+     */
+    private boolean sideNav(boolean left) {
+        View f = getCurrentFocus();
+        if (f == null) return false;
+        if (f == addBtn) {
+            (tab == 0 ? tabAlarms : tabTimers).requestFocus();
+            return true;
+        }
+        if (f.getParent() == content && f.getTag() instanceof Integer) {
+            ViewGroup row = (ViewGroup) f;
+            if (left && row.getChildCount() > 1) row.getChildAt(row.getChildCount() - 1).requestFocus();
+            else addBtn.requestFocus();
+            return true;
+        }
+        View p = (View) f.getParent();
+        if (p != null && p.getParent() == content && p.getTag() instanceof Integer) {
+            if (left) addBtn.requestFocus();
+            else p.requestFocus();
+            return true;
+        }
+        return false;
     }
 
     // ---------- הרשאות ופתיחה ראשונה ----------

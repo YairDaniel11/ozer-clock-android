@@ -88,23 +88,16 @@ public final class SettingsActivity extends Activity {
                 });
             }
         });
-        Dialogs.row(ui, list, "כשהטלפון בשקט או ברטט", Ring.M_NAMES[Json.clamp(Prefs.defRingMode(this), 0, Ring.M_NAMES.length - 1)], new View.OnClickListener() {
-            @Override public void onClick(View v) {
-                ui.choose("כשהטלפון בשקט או ברטט", Ring.M_NAMES, Prefs.defRingMode(SettingsActivity.this), new Ui.OnChoose() {
-                    @Override public void onChoose(int i) { Prefs.setDefRingMode(SettingsActivity.this, i); done(); }
-                });
-            }
-        });
 
-        list.addView(ui.section("פרופיל הצלצול של הטלפון"));
-        Dialogs.row(ui, list, "כשהטלפון ברטט", Ring.P_NAMES[Json.clamp(Prefs.vibrateProfile(this), 0, 4)], new View.OnClickListener() {
+        list.addView(ui.section("כשהטלפון על רטט או שקט (לכל השעונים)"));
+        Dialogs.row(ui, list, "כשהטלפון על רטט - השעון", Ring.P_NAMES[Json.clamp(Prefs.vibrateProfile(this), 0, 4)], new View.OnClickListener() {
             @Override public void onClick(View v) {
                 ui.choose("שעון כשהטלפון ברטט", Ring.P_NAMES, Prefs.vibrateProfile(SettingsActivity.this), new Ui.OnChoose() {
                     @Override public void onChoose(int i) { Prefs.setVibrateProfile(SettingsActivity.this, i); done(); }
                 });
             }
         });
-        Dialogs.row(ui, list, "כשהטלפון בשקט", Ring.P_NAMES[Json.clamp(Prefs.silentProfile(this), 0, 4)], new View.OnClickListener() {
+        Dialogs.row(ui, list, "כשהטלפון על שקט - השעון", Ring.P_NAMES[Json.clamp(Prefs.silentProfile(this), 0, 4)], new View.OnClickListener() {
             @Override public void onClick(View v) {
                 ui.choose("שעון כשהטלפון בשקט", Ring.P_NAMES, Prefs.silentProfile(SettingsActivity.this), new Ui.OnChoose() {
                     @Override public void onChoose(int i) { Prefs.setSilentProfile(SettingsActivity.this, i); done(); }
