@@ -16,6 +16,8 @@ import java.util.TimeZone;
  * ביטול חלקי של התזמון), ואחרי כל שינוי פשוט מחשבים מחדש.
  *
  * 4.4: setExact. 5+: setAlarmClock (לא נדחה ב-Doze, ומוצג במערכת כ"השעון הבא").
+ * טיימרים מתוזמנים בנפרד (PendingIntent משלהם) ב-setExactAndAllowWhileIdle, כדי שהמערכת לא תציג סוף
+ * טיימר כ"השעון המעורר הבא" (במסך הנעילה, בשורת המצב ובאפליקציות שקוראות getNextAlarmClock).
  * 12+: נדרשת הרשאת שעון מדויק (USE_EXACT_ALARM מ-13, SCHEDULE_EXACT_ALARM ב-12); בלעדיה - setAndAllowWhileIdle.
  * התראה נפרדת (UPCOMING) לפני השעון ("השעון יצלצל בעוד שעה"), אם הוגדרה.
  */
@@ -34,6 +36,21 @@ final class Scheduler {
     private static PendingIntent fireIntent(Context c) {
         Intent i = new Intent(c, AlarmReceiver.class).setAction(ACTION_FIRE);
         return PendingIntent.getBroadcast(c, 1, i, piFlags());
+    }
+
+    /** סוף טיימר: אותה פעולה (Clock.fire אוסף את כל מה שהגיע זמנו), request code נפרד. */
+    private static PendingIntent timerIntent(Context c) {
+        Intent i = new Intent(c, AlarmReceiver.class).setAction(ACTION_FIRE);
+        return PendingIntent.getBroadcast(c, 4, i, piFlags());
+    }
+
+    /** סוף הטיימר הקרוב שרץ, או 0 אם אין. */
+    static long nextTimerEnd(List<Timer> timers) {
+        long first = 0;
+        for (Timer t : timers) {
+            if (t.state == Timer.RUNNING && (first == 0 || t.endAt < first)) first = t.endAt;
+        }
+        return first;
     }
 
     private static PendingIntent upcomingIntent(Context c, int id) {
@@ -57,7 +74,7 @@ final class Scheduler {
         final long now = System.currentTimeMillis();
         final TimeZone tz = TimeZone.getDefault();
         final Zmanim.City city = Clock.city(c);
-        // {האירוע הקרוב, השעון הקרוב (בלי נודניק), המזהה שלו}
+        // {אירוע השעונים הקרוב (כולל נודניק), השעון הקרוב (בלי נודניק), המזהה שלו, סוף הטיימר הקרוב}
         long[] ev = Store.get(c).edit(new Store.Edit<long[]>() {
             @Override public long[] apply(List<Alarm> alarms, List<Timer> timers) {
                 long first = 0, firstAlarm = 0, firstId = 0;
@@ -83,10 +100,7 @@ final class Scheduler {
                     long e = Clock.event(a);
                     if (e > 0 && (first == 0 || e < first)) first = e;
                 }
-                for (Timer t : timers) {
-                    if (t.state == Timer.RUNNING && (first == 0 || t.endAt < first)) first = t.endAt;
-                }
-                return new long[]{first, firstAlarm, firstId};
+                return new long[]{first, firstAlarm, firstId, nextTimerEnd(timers)};
             }
         });
         AlarmManager am = (AlarmManager) c.getSystemService(Context.ALARM_SERVICE);
@@ -95,6 +109,12 @@ final class Scheduler {
             am.cancel(fire);
         } else {
             setExact(c, am, Math.max(ev[0], now + 500), fire, true);
+        }
+        PendingIntent timer = timerIntent(c);
+        if (ev[3] == 0) {
+            am.cancel(timer);
+        } else {
+            setExact(c, am, Math.max(ev[3], now + 500), timer, false);
         }
         // התראה לפני השעון
         int before = Prefs.UPCOMING[Json.clamp(Prefs.upcoming(c), 0, Prefs.UPCOMING.length - 1)];

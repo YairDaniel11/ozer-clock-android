@@ -16,7 +16,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 - API: לוודא מול API 19; כל קריאה חדשה יותר - מאחורי `Build.VERSION.SDK_INT`, ובלי מתודות Java 8+ (`Math.floorDiv` ועוד).
 
 ## ארכיטקטורה
-- אירוע AlarmManager **אחד** בכל רגע: `Scheduler.update` מחשב מחדש את הקרוב מכולם (שעון/נודניק/טיימר) אחרי כל שינוי ובכל אתחול/שינוי שעה/עדכון. 21+ `setAlarmClock`, 23+ `setExactAndAllowWhileIdle`, 19 `setExact`; 31+ בלי הרשאת מדויק - נפילה ל-`setAndAllowWhileIdle`.
+- שני אירועי AlarmManager לכל היותר: `Scheduler.update` מחשב מחדש אחרי כל שינוי ובכל אתחול/שינוי שעה/עדכון את השעון הקרוב (כולל נודניק) ואת סוף הטיימר הקרוב. שעונים: 21+ `setAlarmClock`; טיימרים (PendingIntent נפרד, request code 4) - בלי `setAlarmClock`, כדי שלא יוצגו במערכת כ"השעון הבא". 23+ `setExactAndAllowWhileIdle`, 19 `setExact`; 31+ בלי הרשאת מדויק - נפילה ל-`setAndAllowWhileIdle`. שניהם שולחים FIRE, ו-`Clock.fire` אוסף כל מה שהגיע זמנו.
 - `Alarm`/`Timer` - נתונים; `Schedule.next` - חישוב טהור של המופע הבא (שעון קיר, בטוח למעבר שעון קיץ, ימי חול בלבד לפי הלוח העברי, זמני היום, דילוג). `Store` - `files/clock.json`, מסונכרן, מחזיר עותקים; שינוי רק דרך `edit`. `Clock` - ה-facade: כל שינוי עובר `Clock.changed` (תזמון + גיבוי + מסכים).
 - צלצול: `AlarmReceiver` -> `Clock.fire` -> `RingService` (foreground specialUse, תור, MediaPlayer על STREAM_ALARM, רטט, עוצמה עולה, השתקה אוטומטית) + `RingActivity` (מעל מסך הנעילה; מקשים: ✱/ספרות = נודניק, # = ביטול). שעון שאיחר יותר מ-15 דקות - התראת "פוספס" ולא צלצול.
 - `Backup` - `Ozer/clock-backup.json` (מפתח חדש ב-`Prefs` - להוסיף ל-`Backup.EXCLUDED` אם הוא מצב מכשיר). `Root` - שלב אופציונלי (su): גיבוי/ייבוא/השבתת השעון המקורי.
