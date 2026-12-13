@@ -155,6 +155,15 @@ public final class MainActivity extends Activity implements Clock.Listener {
         View f = getCurrentFocus();
         if (f != null && f.getTag() instanceof Integer) focusId = (Integer) f.getTag();
         boolean tabFocused = f == tabAlarms || f == tabTimers;
+        // מיקום השורה הממוקדת (לפני הבנייה מחדש): אם היא נמחקה - המיקוד עובר לשכנה ולא לכפתור ההוספה
+        boolean onChip = false;
+        int rowIndex = -1;
+        if (f != null && f.getParent() == content) {
+            rowIndex = content.indexOfChild(f);
+        } else if (f != null && f.getParent() instanceof View && ((View) f.getParent()).getParent() == content) {
+            onChip = true;
+            rowIndex = content.indexOfChild((View) f.getParent());
+        }
         tabAlarms.setSelected(tab == 0);
         tabTimers.setSelected(tab == 1);
         tabAlarms.setTextColor(tab == 0 ? ui.primary : ui.onSurfaceVariant);
@@ -178,8 +187,33 @@ public final class MainActivity extends Activity implements Clock.Listener {
                     : "✱ חדש · אישור/0 השהיה/המשך · תפריט = פעולות · # הגדרות");
         }
         if (tabFocused) return;
-        if (restore != null) restore.requestFocus();
-        else if (f == null || f.getParent() == null) addBtn.requestFocus();
+        boolean same = restore != null;
+        if (restore == null && rowIndex >= 0) restore = nearestRow(rowIndex);
+        if (restore != null) {
+            // אחרי לחיצה על "פעיל/כבוי" - המיקוד נשאר על הכפתור ולא קופץ לשורה. אם הפריט נמחק (למשל
+            // טיימר שבוטל) - המיקוד על השורה השכנה עצמה, כדי שאישור נוסף לא יבטל גם אותה
+            if (same && onChip && restore instanceof ViewGroup && ((ViewGroup) restore).getChildCount() > 1) {
+                View chip = ((ViewGroup) restore).getChildAt(((ViewGroup) restore).getChildCount() - 1);
+                if (chip.isFocusable()) restore = chip;
+            }
+            restore.requestFocus();
+        } else if (f == null || f.getParent() == null) {
+            addBtn.requestFocus();
+        }
+    }
+
+    /** השורה הקרובה ביותר למקום שבו הייתה שורה (קודם הבאה במקומה, אחרת הקודמת), או null. */
+    private View nearestRow(int index) {
+        int n = content.getChildCount();
+        for (int i = Math.max(0, Math.min(index, n - 1)); i < n; i++) {
+            View v = content.getChildAt(i);
+            if (v.getTag() instanceof Integer && v.isFocusable()) return v;
+        }
+        for (int i = Math.min(index, n) - 1; i >= 0; i--) {
+            View v = content.getChildAt(i);
+            if (v.getTag() instanceof Integer && v.isFocusable()) return v;
+        }
+        return null;
     }
 
     // ---------- שעונים ----------
@@ -351,6 +385,7 @@ public final class MainActivity extends Activity implements Clock.Listener {
         c.copySettings(a);
         c.enabled = a.enabled;
         focusId = Clock.save(this, c);
+        Toast.makeText(this, "השעון שוכפל", Toast.LENGTH_SHORT).show();
     }
 
     private void confirmDelete(final int id) {
@@ -395,6 +430,7 @@ public final class MainActivity extends Activity implements Clock.Listener {
             row.addView(col, Ui.lp(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
             TextView cancel = ui.chip("ביטול");
             cancel.setTag(t.id);
+            cancel.setContentDescription("בטל את הטיימר");
             cancel.setOnClickListener(new View.OnClickListener() {
                 @Override public void onClick(View v) { Clock.cancelTimer(MainActivity.this, t.id); }
             });

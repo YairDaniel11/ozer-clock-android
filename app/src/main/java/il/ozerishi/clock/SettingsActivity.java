@@ -20,6 +20,8 @@ public final class SettingsActivity extends Activity {
     private Ui ui;
     private LinearLayout list;
     private String looks;
+    /** מיקום השורה הממוקדת לשחזור אחרי בנייה מחדש של כל המסך (שינוי מראה); -1 = אין. */
+    private int keepFocus = -1;
 
     @Override protected void onCreate(Bundle b) {
         Ui.applyTheme(this);
@@ -47,7 +49,8 @@ public final class SettingsActivity extends Activity {
 
     private void fill() {
         View f = getCurrentFocus();
-        int focusIndex = f != null && f.getParent() == list ? list.indexOfChild(f) : -1;
+        int focusIndex = f != null && f.getParent() == list ? list.indexOfChild(f) : keepFocus;
+        keepFocus = -1;
         list.removeAllViews();
 
         list.addView(ui.section("שעון חדש - ברירות מחדל"));
@@ -79,7 +82,10 @@ public final class SettingsActivity extends Activity {
             @Override public void onClick(View v) {
                 final String[] names = {"פעם אחת", "כל יום", "ימי חול בלבד (בלי שבת וחג)", "ראשון עד חמישי", "ראשון עד שישי"};
                 final int[] days = {0, Alarm.EVERY_DAY, Alarm.EVERY_DAY, Alarm.SUN_THU, Alarm.SUN_FRI};
-                ui.choose("ימים לשעון חדש", names, -1, new Ui.OnChoose() {
+                int dd = Prefs.defDays(SettingsActivity.this);
+                int sel = dd == 0 ? 0 : dd == Alarm.EVERY_DAY ? (Prefs.defNoRest(SettingsActivity.this) ? 2 : 1)
+                        : dd == Alarm.SUN_THU ? 3 : dd == Alarm.SUN_FRI ? 4 : -1;
+                ui.choose("ימים לשעון חדש", names, sel, new Ui.OnChoose() {
                     @Override public void onChoose(int i) {
                         Prefs.setDefDays(SettingsActivity.this, days[i]);
                         Prefs.setDefNoRest(SettingsActivity.this, i == 2);
@@ -211,14 +217,22 @@ public final class SettingsActivity extends Activity {
     private void done() {
         Clock.changed(this);
         if (!Prefs.looksKey(this).equals(looks)) {
-            build();
+            rebuild();
         } else {
             fill();
         }
     }
 
+    /** בנייה מחדש (מראה חדש) בלי לאבד את מקום המיקוד. */
+    private void rebuild() {
+        View f = getCurrentFocus();
+        keepFocus = f != null && f.getParent() == list ? list.indexOfChild(f) : -1;
+        build();
+    }
+
     private void chooseSound(final int req, String current) {
-        ui.choose("צליל", new String[]{"צליל ההשכמה של המערכת", "בחירת צליל...", "בלי צליל"}, -1, new Ui.OnChoose() {
+        int sel = "-".equals(current) ? 2 : current == null || current.length() == 0 ? 0 : 1;
+        ui.choose("צליל", new String[]{"צליל ההשכמה של המערכת", "בחירת צליל...", "בלי צליל"}, sel, new Ui.OnChoose() {
             @Override public void onChoose(int i) {
                 if (i == 1) {
                     EditActivity.pickSound(SettingsActivity.this, null, req);
@@ -286,18 +300,30 @@ public final class SettingsActivity extends Activity {
     private void restoreMode(final String text) {
         ui.choose("שחזור מגיבוי", new String[]{"הוספה לשעונים הקיימים (בלי כפילויות)", "החלפת כל השעונים",
                 "הוספה + שחזור ההגדרות"}, -1, new Ui.OnChoose() {
-            @Override public void onChoose(int i) {
-                try {
-                    int n = text == null ? Backup.restore(SettingsActivity.this, i == 1, i == 2)
-                            : Backup.restoreText(SettingsActivity.this, text, i == 1, i == 2);
-                    Toast.makeText(SettingsActivity.this, "שוחזרו " + n + " שעונים", Toast.LENGTH_LONG).show();
-                    if (i == 2) build();
-                    else fill();
-                } catch (Throwable t) {
-                    ui.message("השחזור נכשל", String.valueOf(t.getMessage()));
+            @Override public void onChoose(final int i) {
+                if (i != 1) {
+                    doRestore(text, i);
+                    return;
                 }
+                // החלפה מוחקת את כל השעונים הנוכחיים - רק אחרי אישור
+                ui.confirm("החלפת כל השעונים", "כל השעונים הנוכחיים יימחקו ויוחלפו בשעונים מהגיבוי. להמשיך?",
+                        "החלפה", "ביטול", new Runnable() {
+                            @Override public void run() { doRestore(text, i); }
+                        }, null);
             }
         });
+    }
+
+    private void doRestore(String text, int i) {
+        try {
+            int n = text == null ? Backup.restore(SettingsActivity.this, i == 1, i == 2)
+                    : Backup.restoreText(SettingsActivity.this, text, i == 1, i == 2);
+            Toast.makeText(SettingsActivity.this, "שוחזרו " + n + " שעונים", Toast.LENGTH_LONG).show();
+            if (i == 2) rebuild();
+            else fill();
+        } catch (Throwable t) {
+            ui.message("השחזור נכשל", String.valueOf(t.getMessage()));
+        }
     }
 
     private void about() {

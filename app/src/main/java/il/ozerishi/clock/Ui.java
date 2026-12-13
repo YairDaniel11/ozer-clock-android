@@ -225,8 +225,12 @@ final class Ui {
         pressed.setStroke(dp(1), outline);
         GradientDrawable focused = shape(primaryContainer, 12);
         focused.setStroke(dp(3), ring);
+        // נבחר (למשל הלשונית הפעילה) - רקע מודגש בלי טבעת המיקוד, כדי שיהיה ברור גם בלי מיקוד
+        GradientDrawable selected = shape(primaryContainer, 12);
+        selected.setStroke(dp(1), outline);
         s.addState(new int[]{android.R.attr.state_pressed}, pressed);
         s.addState(new int[]{android.R.attr.state_focused}, focused);
+        s.addState(new int[]{android.R.attr.state_selected}, selected);
         s.addState(new int[]{}, normal);
         b.setBackgroundDrawable(s);
         b.setMinHeight(dp(40));

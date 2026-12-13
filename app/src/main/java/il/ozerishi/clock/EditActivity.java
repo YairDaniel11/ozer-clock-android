@@ -403,6 +403,8 @@ public final class EditActivity extends Activity {
             long e = Clock.event(s);
             Toast.makeText(this, e > 0 ? "השעון יצלצל " + Schedule.until(e, System.currentTimeMillis())
                     : "שים לב: אין יום שבו השעון יצלצל", Toast.LENGTH_LONG).show();
+        } else if (s != null) {
+            Toast.makeText(this, "השעון נשמר (כבוי)", Toast.LENGTH_SHORT).show();
         }
         finish();
     }
@@ -448,6 +450,7 @@ public final class EditActivity extends Activity {
                 java.util.List<Integer> ids = new java.util.ArrayList<>();
                 ids.add(a.id);
                 Clock.delete(EditActivity.this, ids);
+                Toast.makeText(EditActivity.this, "השעון נמחק", Toast.LENGTH_SHORT).show();
                 finish();
             }
         }, null);
@@ -463,12 +466,15 @@ public final class EditActivity extends Activity {
             return true;
         }
         if (code == KeyEvent.KEYCODE_BACK && changed()) {
-            ui.confirm(isNew ? "ליצור את השעון?" : "לשמור את השינויים?", isNew ? "השעון עוד לא נשמר." : "יש שינויים שלא נשמרו.",
+            android.app.Dialog d = ui.confirm(isNew ? "ליצור את השעון?" : "לשמור את השינויים?",
+                    isNew ? "השעון עוד לא נשמר." : "יש שינויים שלא נשמרו.",
                     "שמירה", "בלי לשמור", new Runnable() {
                         @Override public void run() { save(); }
                     }, new Runnable() {
                         @Override public void run() { finish(); }
                     });
+            // חזור על השאלה עצמה = חזרה לעריכה (ולא "בלי לשמור", שמאבד את השינויים)
+            d.setOnCancelListener(null);
             return true;
         }
         return super.onKeyDown(code, e);
