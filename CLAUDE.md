@@ -27,3 +27,5 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 - `setBackgroundResource` מאפס padding; `nextFocusLeft/Right` פיזיים ולא מתהפכים ב-RTL.
 - אין תמיכה ב-Direct Boot: על מכשיר מוצפן (FBE) שעון שמגיע לפני הפתיחה הראשונה אחרי אתחול לא יצלצל עד שהמכשיר ננעל/נפתח.
 - אין push לריפו של "עוזר אישי" משם, ולא לערוך אותו מכאן.
+
+- קוד משותף (תאריך עברי, זמני היום, חגים, גיבוי, PrivateCopy): מקור האמת הוא המאגר ozer-common. לא לשנות עותק כאן לבד: לתקן שם ולהריץ `java tools/DriftCheck.java <ozer-common> <המאגר הזה> --sync`. ה-CI בודק שאין סטייה.
