@@ -15,7 +15,7 @@ import android.widget.Toast;
 /** הגדרות: ברירות מחדל לשעון חדש, פרופיל צלצול, טיימר, זמני היום, גיבוי, מראה, עדכון, השעון המקורי (root). */
 public final class SettingsActivity extends Activity {
 
-    private static final int REQ_DEF_SOUND = 1, REQ_TIMER_SOUND = 2;
+    private static final int REQ_DEF_SOUND = 1, REQ_TIMER_SOUND = 2, REQ_RESTORE_FILE = 3;
 
     private Ui ui;
     private LinearLayout list;
@@ -148,6 +148,13 @@ public final class SettingsActivity extends Activity {
         Dialogs.row(ui, list, "שחזור מגיבוי", info == null ? "אין גיבוי" : info[0] + " שעונים, " + info[1], new View.OnClickListener() {
             @Override public void onClick(View v) { restore(); }
         });
+        Dialogs.row(ui, list, "שחזור מקובץ אחר", "בחירת קובץ גיבוי, למשל מ-Documents/Ozer אחרי התקנה מחדש", new View.OnClickListener() {
+            @Override public void onClick(View v) {
+                if (!SharedBackup.pick(SettingsActivity.this, REQ_RESTORE_FILE)) {
+                    ui.message("שחזור", "אין במכשיר אפליקציה לבחירת קבצים.");
+                }
+            }
+        });
         Dialogs.row(ui, list, "גיבוי אוטומטי אחרי כל שינוי", Dialogs.onOff(Prefs.autoBackup(this)), new View.OnClickListener() {
             @Override public void onClick(View v) { Prefs.setAutoBackup(SettingsActivity.this, !Prefs.autoBackup(SettingsActivity.this)); done(); }
         });
@@ -228,6 +235,17 @@ public final class SettingsActivity extends Activity {
     @Override protected void onActivityResult(int req, int res, Intent data) {
         super.onActivityResult(req, res, data);
         if (res != RESULT_OK) return;
+        if (req == REQ_RESTORE_FILE) {
+            if (data == null || data.getData() == null) return;
+            try {
+                String text = SharedBackup.readPicked(this, data.getData());
+                Backup.parse(text); // בדיקה לפני שמציגים את אפשרויות השחזור
+                restoreMode(text);
+            } catch (Throwable t) {
+                ui.message("השחזור נכשל", String.valueOf(t.getMessage()));
+            }
+            return;
+        }
         String[] s = EditActivity.soundResult(this, data);
         if (s == null) return;
         if (req == REQ_DEF_SOUND) Prefs.setDefSound(this, s[0], s[1]);
@@ -237,14 +255,41 @@ public final class SettingsActivity extends Activity {
 
     private void restore() {
         if (Backup.info(this) == null) {
-            ui.message("שחזור", "לא נמצא גיבוי ב-" + Backup.file(this).getAbsolutePath());
+            ui.message("שחזור", "לא נמצא גיבוי ב-" + Backup.file(this).getAbsolutePath()
+                    + "\n\nאפשר לבחור קובץ ב\"שחזור מקובץ אחר\".");
             return;
         }
+        final java.io.File prev = Backup.prevFile(this);
+        final int prevCount = Backup.count(prev);
+        if (prevCount < 0) {
+            restoreMode(null);
+            return;
+        }
+        String[] info = Backup.info(this);
+        ui.choose("שחזור מגיבוי", new String[]{"הגיבוי האחרון (" + info[0] + " שעונים, " + info[1] + ")",
+                "הגיבוי הקודם (" + prevCount + " שעונים)"}, -1, new Ui.OnChoose() {
+            @Override public void onChoose(int i) {
+                if (i == 0) {
+                    restoreMode(null);
+                    return;
+                }
+                try {
+                    restoreMode(Files.readUtf8(prev));
+                } catch (Throwable t) {
+                    ui.message("השחזור נכשל", String.valueOf(t.getMessage()));
+                }
+            }
+        });
+    }
+
+    /** text = null: הגיבוי הקבוע; אחרת טקסט של קובץ גיבוי אחר. */
+    private void restoreMode(final String text) {
         ui.choose("שחזור מגיבוי", new String[]{"הוספה לשעונים הקיימים (בלי כפילויות)", "החלפת כל השעונים",
                 "הוספה + שחזור ההגדרות"}, -1, new Ui.OnChoose() {
             @Override public void onChoose(int i) {
                 try {
-                    int n = Backup.restore(SettingsActivity.this, i == 1, i == 2);
+                    int n = text == null ? Backup.restore(SettingsActivity.this, i == 1, i == 2)
+                            : Backup.restoreText(SettingsActivity.this, text, i == 1, i == 2);
                     Toast.makeText(SettingsActivity.this, "שוחזרו " + n + " שעונים", Toast.LENGTH_LONG).show();
                     if (i == 2) build();
                     else fill();
