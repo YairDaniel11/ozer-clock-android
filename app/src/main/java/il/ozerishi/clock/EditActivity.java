@@ -102,7 +102,7 @@ public final class EditActivity extends Activity {
             @Override public void onClick(View v) { finish(); }
         });
         // שמירה משמאל, ביטול מימין
-        root.addView(ui.bar(save, cancel), Ui.lp(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+        root.addView(ui.pair(save, cancel), Ui.lp(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
         setContentView(root);
         fill();
     }

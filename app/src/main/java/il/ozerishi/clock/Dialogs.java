@@ -113,7 +113,7 @@ final class Dialogs {
         ScrollView sv = new ScrollView(ctx);
         sv.addView(inner);
         holder[0] = base(ui, ctx, title, sv);
-        inner.addView(ui.bar(ok, ui.cancelButton(holder[0], null)));
+        inner.addView(ui.pair(ok, ui.cancelButton(holder[0], null)));
         holder[0].show();
         if (first != null) first.requestFocus();
         return holder[0];
@@ -185,7 +185,7 @@ final class Dialogs {
         sv.addView(inner);
         holder[0] = base(ui, ctx, "טיימר חדש", sv);
         TextView cancel = ui.cancelButton(holder[0], null);
-        inner.addView(ui.bar(ok, cancel));
+        inner.addView(ui.pair(ok, cancel));
         wire(hp, mp, ok, cancel);
         holder[0].show();
         mp.requestFocus();
@@ -241,11 +241,9 @@ final class Dialogs {
                     alt.run();
                 }
             });
-            LinearLayout.LayoutParams lp = Ui.lp(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-            lp.setMargins(ui.dp(16), ui.dp(4), ui.dp(16), ui.dp(4));
-            inner.addView(other, lp);
+            inner.addView(ui.single(other));
         }
-        inner.addView(ui.bar(ok, cancel));
+        inner.addView(ui.pair(ok, cancel));
         wire(hp, mp, ok, cancel);
         holder[0].show();
         hp.requestFocus();
