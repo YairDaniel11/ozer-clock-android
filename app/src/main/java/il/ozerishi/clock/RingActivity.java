@@ -19,8 +19,8 @@ import java.util.Calendar;
 
 /**
  * מסך הצלצול: עולה גם על מסך נעול ומדליק את המסך. שעה גדולה, תווית, תאריך עברי, ושני כפתורים.
- * מקשים: ✱, ספרות ומקשי עוצמה = נודניק (בטיימר: עוד דקה); # = כיבוי; אישור = הכפתור הממוקד.
- * חזור לא מכבה (כדי שלא יכבו בטעות מתוך שינה) - רק ממזער; הצלצול ממשיך עם ההתראה.
+ * מקשים: ✱, ספרות ומקשי עוצמה = נודניק (בטיימר: עוד דקה); # ומקש ימני עליון (חזור) = כיבוי, כמו בשעון
+ * המקורי של ה-Qin; אישור = הכפתור הממוקד. המיקוד ההתחלתי על כיבוי.
  */
 public final class RingActivity extends Activity implements RingService.Listener {
 
@@ -96,7 +96,7 @@ public final class RingActivity extends Activity implements RingService.Listener
         });
         root.addView(dismissBtn, Ui.lp(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
 
-        keys = ui.text("✱ / ספרה / עוצמה = נודניק   ·   # = כיבוי", 13, ui.onSurfaceVariant, false);
+        keys = ui.text("✱ / ספרה / עוצמה = נודניק   ·   # / ימני = כיבוי", 13, ui.onSurfaceVariant, false);
         keys.setGravity(Gravity.CENTER);
         keys.setPadding(0, ui.dp(12), 0, 0);
         root.addView(keys, Ui.lp(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
@@ -107,7 +107,7 @@ public final class RingActivity extends Activity implements RingService.Listener
         if (Build.VERSION.SDK_INT >= 35) sv.setFitsSystemWindows(true);
         sv.addView(root);
         setContentView(sv);
-        snoozeBtn.requestFocus();
+        dismissBtn.requestFocus();
     }
 
     @Override protected void onResume() {
@@ -139,20 +139,17 @@ public final class RingActivity extends Activity implements RingService.Listener
         if (it.timer) {
             snoozeBtn.setText("עוד דקה");
             dismissBtn.setText("עצירה");
-            keys.setText("✱ / ספרה / עוצמה = עוד דקה   ·   # = עצירה");
+            keys.setText("✱ / ספרה / עוצמה = עוד דקה   ·   # / ימני = עצירה");
         } else {
             snoozeBtn.setText(it.snooze > 0 ? "נודניק " + it.snooze + " דקות" : "אין נודניק");
             dismissBtn.setText("כיבוי");
-            keys.setText(it.snooze > 0 ? "✱ / ספרה / עוצמה = נודניק   ·   # = כיבוי" : "# = כיבוי");
+            keys.setText(it.snooze > 0 ? "✱ / ספרה / עוצמה = נודניק   ·   # / ימני = כיבוי" : "# / ימני = כיבוי");
         }
         // גם כשבא בתור טיימר אחרי שעון בלי נודניק - הכפתור חוזר לפעול
         snoozeBtn.setEnabled(canSnooze);
         snoozeBtn.setFocusable(canSnooze);
-        if (canSnooze) {
-            if (!dismissBtn.isFocused()) snoozeBtn.requestFocus();
-        } else {
-            dismissBtn.requestFocus();
-        }
+        // המיקוד על כיבוי, אלא אם המשתמש עבר בעצמו לנודניק
+        if (!canSnooze || !snoozeBtn.isFocused()) dismissBtn.requestFocus();
         updateClock();
     }
 
@@ -189,7 +186,8 @@ public final class RingActivity extends Activity implements RingService.Listener
                 dismiss();
                 return true;
             case KeyEvent.KEYCODE_BACK:
-                moveTaskToBack(true);
+                // מקש ימני עליון ב-Qin = חזור: מכבה, כמו בשעון המקורי של שיאומי
+                dismiss();
                 return true;
             default:
                 if (code >= KeyEvent.KEYCODE_0 && code <= KeyEvent.KEYCODE_9) {

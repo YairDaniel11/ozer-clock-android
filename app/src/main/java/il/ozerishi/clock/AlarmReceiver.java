@@ -15,6 +15,7 @@ public final class AlarmReceiver extends BroadcastReceiver {
     static final String ACTION_TIMER_CANCEL = "il.ozerishi.clock.TIMER_CANCEL";
     static final String ACTION_RING_SNOOZE = "il.ozerishi.clock.RING_SNOOZE";
     static final String ACTION_RING_DISMISS = "il.ozerishi.clock.RING_DISMISS";
+    static final String ACTION_MISSED_SEEN = "il.ozerishi.clock.MISSED_SEEN";
 
     @Override public void onReceive(Context c, Intent intent) {
         Files.initLog(c);
@@ -41,6 +42,8 @@ public final class AlarmReceiver extends BroadcastReceiver {
                 RingService.snoozeCurrent(c);
             } else if (ACTION_RING_DISMISS.equals(a)) {
                 RingService.dismissCurrent(c);
+            } else if (ACTION_MISSED_SEEN.equals(a)) {
+                Notifier.missedSeen(c);
             } else {
                 // BOOT_COMPLETED, TIME_SET, TIMEZONE_CHANGED, MY_PACKAGE_REPLACED, LOCALE_CHANGED,
                 // SCHEDULE_EXACT_ALARM_PERMISSION_STATE_CHANGED: מה שהגיע זמנו (או פוספס) ותזמון מחדש

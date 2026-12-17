@@ -327,13 +327,10 @@ public final class SettingsActivity extends Activity {
     }
 
     private void about() {
-        java.io.File log = Files.logFile();
         ui.message("שעון " + Updater.current(this),
                 "שעון מעורר וטיימרים בעברית, אופליין, מאנדרואיד 4.4.\n"
                         + "אפליקציה נלווית ל\"עוזר אישי\": כשהעוזר מותקן אפשר לנהל את השעונים בקול (\"מה השעון הבא\", "
                         + "\"אל תעיר אותי מחר\"). השעון עובד גם בלי העוזר.\n\n"
-                        + "זמני היום: חישוב אסטרונומי כללי בגובה פני הים - לא תחליף ללוח זמנים מוסמך.\n\n"
-                        + "קוד פתוח: github.com/YairDaniel11/ozer-clock-android\n"
-                        + (log != null ? "לוג: " + log.getAbsolutePath() : ""), true);
+                        + "זמני היום: חישוב אסטרונומי כללי בגובה פני הים - לא תחליף ללוח זמנים מוסמך.", true);
     }
 }
