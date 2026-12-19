@@ -29,6 +29,9 @@ public final class EditActivity extends Activity {
     private String original;
     private boolean isNew;
     private LinearLayout list;
+    private TextView save;
+    /** בפתיחה של שעון חדש המיקוד על "שמירה" (השעה כבר נבחרה), ולא על השורה הראשונה. */
+    private boolean focusSave;
 
     @Override protected void onCreate(Bundle b) {
         Ui.applyTheme(this);
@@ -51,6 +54,7 @@ public final class EditActivity extends Activity {
             }
         }
         original = signature(a);
+        focusSave = isNew && b == null;
         build();
         if (isNew && i.getBooleanExtra(EXTRA_ZMAN, false) && b == null) chooseZman();
     }
@@ -93,7 +97,8 @@ public final class EditActivity extends Activity {
         sv.addView(list);
         root.addView(sv, Ui.lp(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f));
 
-        TextView save = ui.filled("שמירה");
+        save = ui.filled("שמירה");
+        save.setId(View.generateViewId());
         save.setOnClickListener(new View.OnClickListener() {
             @Override public void onClick(View v) { save(); }
         });
@@ -102,7 +107,7 @@ public final class EditActivity extends Activity {
             @Override public void onClick(View v) { finish(); }
         });
         // שמירה משמאל, ביטול מימין
-        root.addView(ui.bar(save, cancel), Ui.lp(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+        root.addView(ui.pair(save, cancel), Ui.lp(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
         setContentView(root);
         fill();
     }
@@ -199,6 +204,14 @@ public final class EditActivity extends Activity {
             Dialogs.row(ui, list, "מחיקת השעון", "", new View.OnClickListener() {
                 @Override public void onClick(View v) { delete(); }
             });
+        }
+        // ירידה מהשורה האחרונה מגיעה ל"שמירה" ולא ל"ביטול" שמתחתיה
+        View last = list.getChildAt(list.getChildCount() - 1);
+        if (last != null) last.setNextFocusDownId(save.getId());
+        if (focusSave) {
+            focusSave = false;
+            save.requestFocus();
+            return;
         }
         View target = list.getChildAt(Math.min(focusIndex, list.getChildCount() - 1));
         if (target != null) target.requestFocus();
@@ -403,6 +416,8 @@ public final class EditActivity extends Activity {
             long e = Clock.event(s);
             Toast.makeText(this, e > 0 ? "השעון יצלצל " + Schedule.until(e, System.currentTimeMillis())
                     : "שים לב: אין יום שבו השעון יצלצל", Toast.LENGTH_LONG).show();
+        } else if (s != null) {
+            Toast.makeText(this, "השעון נשמר (כבוי)", Toast.LENGTH_SHORT).show();
         }
         finish();
     }
@@ -448,6 +463,7 @@ public final class EditActivity extends Activity {
                 java.util.List<Integer> ids = new java.util.ArrayList<>();
                 ids.add(a.id);
                 Clock.delete(EditActivity.this, ids);
+                Toast.makeText(EditActivity.this, "השעון נמחק", Toast.LENGTH_SHORT).show();
                 finish();
             }
         }, null);
@@ -462,13 +478,24 @@ public final class EditActivity extends Activity {
             save();
             return true;
         }
+        // ימינה/שמאלה בשורות ההגדרות = קפיצה ישר ל"שמירה"
+        if (code == KeyEvent.KEYCODE_DPAD_LEFT || code == KeyEvent.KEYCODE_DPAD_RIGHT) {
+            View f = getCurrentFocus();
+            if (f != null && f.getParent() == list) {
+                save.requestFocus();
+                return true;
+            }
+        }
         if (code == KeyEvent.KEYCODE_BACK && changed()) {
-            ui.confirm(isNew ? "ליצור את השעון?" : "לשמור את השינויים?", isNew ? "השעון עוד לא נשמר." : "יש שינויים שלא נשמרו.",
+            android.app.Dialog d = ui.confirm(isNew ? "ליצור את השעון?" : "לשמור את השינויים?",
+                    isNew ? "השעון עוד לא נשמר." : "יש שינויים שלא נשמרו.",
                     "שמירה", "בלי לשמור", new Runnable() {
                         @Override public void run() { save(); }
                     }, new Runnable() {
                         @Override public void run() { finish(); }
                     });
+            // חזור על השאלה עצמה = חזרה לעריכה (ולא "בלי לשמור", שמאבד את השינויים)
+            d.setOnCancelListener(null);
             return true;
         }
         return super.onKeyDown(code, e);
