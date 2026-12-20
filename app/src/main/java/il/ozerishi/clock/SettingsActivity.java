@@ -110,6 +110,18 @@ public final class SettingsActivity extends Activity {
                 });
             }
         });
+        final boolean powerOff = Scheduler.powerOffType() != null;
+        Dialogs.row(ui, list, "כשהטלפון כבוי", powerOff ? "המכשיר תומך: ינסה להדליק את הטלפון לשעון" : "לא נתמך במכשיר הזה", new View.OnClickListener() {
+            @Override public void onClick(View v) {
+                ui.message("שעון כשהטלפון כבוי", powerOff
+                        ? "המכשיר מגדיר התראה שמדליקה טלפון כבוי, והשעון הקרוב מתוזמן גם בה. כדאי לנסות: לכוון שעון לעוד 3 דקות ולכבות את הטלפון. "
+                                + "אם הוא לא נדלק - המכשיר לא מאפשר את זה לאפליקציה שאינה שעון המערכת.\n\n"
+                                + "אם הטלפון יודלק עד רבע שעה אחרי זמן השעון - הוא יצלצל מיד; אחרי זה - יופיע \"פוספס\"."
+                        : "אנדרואיד לא יכול להפעיל אפליקציה כשהטלפון כבוי, והמכשיר הזה לא מגדיר התראה שמדליקה אותו.\n\n"
+                                + "אם הטלפון יודלק עד רבע שעה אחרי זמן השעון - הוא יצלצל מיד; אחרי זה - יופיע \"פוספס\". "
+                                + "לשעון בבוקר עדיף להשאיר את הטלפון דלוק (אפשר במצב טיסה).");
+            }
+        });
         Dialogs.row(ui, list, "הגברה הדרגתית של הצליל", Dialogs.onOff(Prefs.gradual(this)), new View.OnClickListener() {
             @Override public void onClick(View v) { Prefs.setGradual(SettingsActivity.this, !Prefs.gradual(SettingsActivity.this)); done(); }
         });

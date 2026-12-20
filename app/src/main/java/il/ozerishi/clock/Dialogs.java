@@ -186,7 +186,8 @@ final class Dialogs {
         holder[0] = base(ui, ctx, "טיימר חדש", sv);
         TextView cancel = ui.cancelButton(holder[0], null);
         inner.addView(ui.pair(ok, cancel));
-        wire(hp, mp, ok, cancel);
+        // חץ בקצה הגלגלים - לשדה השם (ומשם למטה לכפתורים המהירים ולהפעלה)
+        wire(hp, mp, ok, cancel, label);
         holder[0].show();
         mp.requestFocus();
         return holder[0];
@@ -214,7 +215,7 @@ final class Dialogs {
 
     /**
      * בחירת שעה: שני גלגלים (שעות ודקות) - גוללים במגע, או חצים למעלה/למטה במקשים, או מקלידים ספרות.
-     * אישור = Enter, חץ שמאלה/ימינה בקצה = לכפתורים. altLabel/alt - כפתור נוסף (למשל "לפי זמני היום").
+     * אישור = Enter, חץ שמאלה/ימינה מעבר לקצה = לכפתור הנוסף או לכפתורים. altLabel/alt - כפתור נוסף (למשל "לפי זמני היום").
      */
     static Dialog time(final Ui ui, Context ctx, String title, int minutes, final OnTime cb, String altLabel, final Runnable alt) {
         LinearLayout inner = ui.column();
@@ -232,6 +233,7 @@ final class Dialogs {
         });
         holder[0] = base(ui, ctx, title, inner);
         TextView cancel = ui.cancelButton(holder[0], null);
+        View side = null;
         if (altLabel != null) {
             // כפתור רחב משלו (בשורה נפרדת) כדי שהכיתוב לא ייחתך
             TextView other = ui.tonal(altLabel);
@@ -242,9 +244,10 @@ final class Dialogs {
                 }
             });
             inner.addView(ui.single(other));
+            side = other;
         }
         inner.addView(ui.pair(ok, cancel));
-        wire(hp, mp, ok, cancel);
+        wire(hp, mp, ok, cancel, side);
         holder[0].show();
         hp.requestFocus();
         return holder[0];
@@ -263,12 +266,16 @@ final class Dialogs {
         return wheels;
     }
 
-    /** חיווט המקשים: שמאלה מהשעות -> אישור, ימינה מהדקות -> ביטול, Enter -> אישור, מילוי ספרות -> הבא. */
-    private static void wire(final Wheel hp, final Wheel mp, final TextView ok, TextView cancel) {
-        hp.leftTarget = ok;
+    /**
+     * חיווט המקשים: למעלה/למטה - שינוי הערך; ימינה/שמאלה - בין השעות לדקות, ועוד לחיצה מעבר לקצה -
+     * לפקד הסמוך (side: שדה השם בטיימר, או הכפתור הנוסף), ואם אין - לאישור (משמאל) או לביטול (מימין).
+     * Enter -> אישור, מילוי ספרות -> הבא.
+     */
+    private static void wire(final Wheel hp, final Wheel mp, final TextView ok, TextView cancel, View side) {
+        hp.leftTarget = side != null ? side : ok;
         hp.rightTarget = mp;
         mp.leftTarget = hp;
-        mp.rightTarget = cancel;
+        mp.rightTarget = side != null ? side : cancel;
         hp.onFilled = new Runnable() {
             @Override public void run() { mp.requestFocus(); }
         };

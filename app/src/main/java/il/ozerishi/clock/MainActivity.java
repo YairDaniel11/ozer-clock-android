@@ -471,13 +471,25 @@ public final class MainActivity extends Activity implements Clock.Listener {
                     + (t.state == Timer.PAUSED ? " · מושהה" : t.state == Timer.FIRED ? " · הסתיים" : " · מסתיים ב-" + Schedule.hm(t.endAt));
             col.addView(ui.text(info, 14, ui.onSurfaceVariant, false));
             row.addView(col, Ui.lp(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+            // כפתורים גלויים (גם למגע): השהיה/המשך מעל ביטול
+            LinearLayout btns = ui.column();
+            if (t.state == Timer.RUNNING || t.state == Timer.PAUSED) {
+                TextView pause = ui.chip(t.state == Timer.RUNNING ? "השהיה" : "המשך");
+                pause.setTag(t.id);
+                pause.setContentDescription(t.state == Timer.RUNNING ? "השהה את הטיימר" : "המשך את הטיימר");
+                pause.setOnClickListener(new View.OnClickListener() {
+                    @Override public void onClick(View v) { pauseResume(t.id); }
+                });
+                btns.addView(pause, ui.margins(Ui.lp(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT), 0, 0, 0, 6));
+            }
             TextView cancel = ui.chip("ביטול");
             cancel.setTag(t.id);
             cancel.setContentDescription("בטל את הטיימר");
             cancel.setOnClickListener(new View.OnClickListener() {
                 @Override public void onClick(View v) { Clock.cancelTimer(MainActivity.this, t.id); }
             });
-            row.addView(cancel, Ui.lp(ui.dp(72), ViewGroup.LayoutParams.WRAP_CONTENT));
+            btns.addView(cancel, Ui.lp(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+            row.addView(btns, Ui.lp(ui.dp(72), ViewGroup.LayoutParams.WRAP_CONTENT));
             row.setOnClickListener(new View.OnClickListener() {
                 @Override public void onClick(View v) { pauseResume(t.id); }
             });
@@ -660,15 +672,21 @@ public final class MainActivity extends Activity implements Clock.Listener {
         }
         if (f.getParent() == content && f.getTag() instanceof Integer) {
             ViewGroup row = (ViewGroup) f;
-            if (left && row.getChildCount() > 1) row.getChildAt(row.getChildCount() - 1).requestFocus();
+            View last = row.getChildCount() > 1 ? row.getChildAt(row.getChildCount() - 1) : null;
+            // בטיימר הכפתורים בעמודה (השהיה מעל ביטול): מתחילים בראשון
+            if (last instanceof ViewGroup && !last.isFocusable() && ((ViewGroup) last).getChildCount() > 0)
+                last = ((ViewGroup) last).getChildAt(0);
+            if (left && last != null) last.requestFocus();
             else addBtn.requestFocus();
             return true;
         }
-        View p = (View) f.getParent();
-        if (p != null && p.getParent() == content && p.getTag() instanceof Integer) {
-            if (left) addBtn.requestFocus();
-            else p.requestFocus();
-            return true;
+        // מכפתור של שורה (ישירות בשורה, או בעמודת הכפתורים שלה)
+        for (View p = (View) f.getParent(); p != null && p != content; p = p.getParent() instanceof View ? (View) p.getParent() : null) {
+            if (p.getParent() == content && p.getTag() instanceof Integer) {
+                if (left) addBtn.requestFocus();
+                else p.requestFocus();
+                return true;
+            }
         }
         return false;
     }
