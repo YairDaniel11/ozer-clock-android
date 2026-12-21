@@ -38,7 +38,7 @@
     <application
         android:networkSecurityConfig="@xml/network_security_config"
         android:label="שעון"
-        android:icon="@mipmap/ic_launcher"
+        android:icon="@drawable/ic_launcher"
         android:allowBackup="true"
         android:supportsRtl="true"
         android:enableOnBackInvokedCallback="false"

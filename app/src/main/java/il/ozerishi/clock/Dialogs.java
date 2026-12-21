@@ -132,7 +132,7 @@ final class Dialogs {
         int s0 = lastSeconds > 0 ? lastSeconds : 10 * 60;
         final Wheel hp = new Wheel(ctx, ui, 0, 23, Math.min(23, s0 / 3600));
         final Wheel mp = new Wheel(ctx, ui, 0, 59, (s0 % 3600) / 60);
-        TextView l1 = ui.text("משך (שעות : דקות)", 13, ui.onSurfaceVariant, false);
+        TextView l1 = ui.text("משך", 13, ui.onSurfaceVariant, false);
         l1.setPadding(ui.dp(16), 0, ui.dp(16), 0);
         inner.addView(l1);
         inner.addView(wheelsRow(ui, ctx, hp, mp), Ui.lp(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
@@ -253,17 +253,28 @@ final class Dialogs {
         return holder[0];
     }
 
-    /** שורת "שעות : דקות" (שעות משמאל, בלי קשר לכיוון הטקסט). */
+    /** שורת "שעות : דקות" (שעות משמאל, דקות מימין, בלי קשר לכיוון הטקסט), עם כיתוב מתחת לכל גלגל. */
     private static LinearLayout wheelsRow(Ui ui, Context ctx, Wheel hp, Wheel mp) {
         LinearLayout wheels = ui.row();
         wheels.setGravity(Gravity.CENTER);
         if (Build.VERSION.SDK_INT >= 17) wheels.setLayoutDirection(View.LAYOUT_DIRECTION_LTR);
         TextView colon = ui.text(":", 32, ui.onSurface, true);
         colon.setPadding(ui.dp(8), 0, ui.dp(8), 0);
-        wheels.addView(hp);
+        wheels.addView(captioned(ui, hp, "שעות"));
         wheels.addView(colon);
-        wheels.addView(mp);
+        wheels.addView(captioned(ui, mp, "דקות"));
         return wheels;
+    }
+
+    /** גלגל עם כיתוב קטן מתחתיו ("שעות" / "דקות"), כדי שיהיה ברור איזה גלגל הוא מה. */
+    private static View captioned(Ui ui, Wheel w, String caption) {
+        LinearLayout c = ui.column();
+        c.setGravity(Gravity.CENTER_HORIZONTAL);
+        c.addView(w);
+        TextView t = ui.text(caption, 12, ui.onSurfaceVariant, false);
+        t.setGravity(Gravity.CENTER);
+        c.addView(t, Ui.lp(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+        return c;
     }
 
     /**
