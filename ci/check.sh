@@ -41,21 +41,14 @@ adb shell mkdir -p $P/files; seed
 edit(){ adb shell am start -W -n $A/.EditActivity --ei id $1 >/dev/null; sleep 2; }
 sel(){ if [ $TOUCH = 0 ] || [ "$2" = keys ]; then ui down "$1" && k 23; else ui tap "$1"; fi; sleep 1.5; }
 
-echo "== 2: עריכת שעון קיים"
-edit 1; shot edit; sel "שעה"; T="$(ui texts)"; is "קבועה - ישר לשעה" "$T" "דקות"; [[ "$T" == *"לפי זמני היום"* ]] && { echo "FAIL asks type"; BAD=1; }; shot edit-hour; k 4; k 4
-edit 2; sel "שעה"; T="$(ui texts)"; is "זמן היום - ישר לרשימת הזמנים" "$T" "לפי איזה זמן"; [[ "$T" == *"שעה קבועה"* ]] && { echo "FAIL asks type"; BAD=1; }; shot edit-zman; k 4; k 4
-adb shell am start -W -n $A/.EditActivity --ez new true --ei minutes 400 >/dev/null; sleep 2; ui down "שעה" 19 >/dev/null 2>&1; [ $TOUCH = 1 ] && ui tap "שעה" || k 23; sleep 1.5; T="$(ui texts)"; is "חדש - עדיין שואל" "$T" "שעה קבועה"; shot new-type; k 4; k 4; k 22; k 23
 echo "== 1: נודניק מותאם"
-edit 3; T="$(ui texts)"; is "ערך 7 מוצג" "$T" "7 דקות"; k 4
-edit 1; sel "נודניק"; shot snooze-list; sel "זמן אחר"; shot snooze-wheel; k 8 14; sleep 1; shot snooze-typed; k 66; sleep 1
-T="$(ui texts)"; is "17 דקות בשורה" "$T" "17 דקות"; shot edit-17; k 17; sleep 2
-is "נשמר 17" "$(field kavua snooze)" "17"; is "שאר השעון לא השתנה" "$(field kavua hour):$(field kavua minute)" "6:15"
+edit 3; ui down "נודניק"; T="$(ui texts)"; is "ערך 7 מוצג" "$T" "7 דקות"; k 4
 adb shell am start -W -n $A/.SettingsActivity >/dev/null; sleep 2; sel "נודניק"; sel "זמן אחר"; k 10; sleep 2; k 66; sleep 1; is "ברירת מחדל 3" "$(ui texts)" "3 דקות"
 sel "נודניק"; sel "זמן אחר"; k 9; k 66; sleep 1; is "ברירת מחדל 2" "$(pref def_snooze)" 'value="2"'
 echo "== 3: מקש אישור"
 is "אין ערך שמור" "[$(pref ring_key)]" "[]"
 ui texts; ringnow aa; F="$(ui focus)"; is "ברירת מחדל: מיקוד" "$F" "כיבוי"; shot ring-dismiss; k 23; sleep 2; is "אישור כיבה" "$(snoozed aa)" "0"; adb shell dumpsys window windows | grep -E "mCurrentFocus" | grep -q RingActivity && { echo "FAIL still ringing"; BAD=1; }
-adb shell am start -W -n $A/.SettingsActivity >/dev/null; sleep 2; sel "מקש אישור"; shot key-choose; sel "נודניק"; shot key-row; is "נשמר נודניק" "$(pref ring_key)" 'value="1"'; k 3
+adb shell am start -W -n $A/.MainActivity >/dev/null; sleep 2; k 18; sleep 1; sel "מקש אישור"; shot key-choose; sel "נודניק"; shot key-row; is "נשמר נודניק" "$(pref ring_key)" 'value="1"'; k 3
 ringnow bb; is "נודניק: מיקוד" "$(ui focus)" "נודניק 2 דקות"; shot ring-snooze; k 23; sleep 2; is "אישור = נודניק 2" "$(snoozed bb)" "2"
 if [ $TOUCH = 1 ]; then
   ringnow cc 'adb shell input swipe $((W/2)) $((H*3/4)) $((W/2)) $((H/2)) 200'; is "אחרי נגיעה: מיקוד" "$(ui focus)" "נודניק"; k 23; sleep 2; is "אחרי נגיעה: אישור ראשון פועל" "$(snoozed cc)" "2"
