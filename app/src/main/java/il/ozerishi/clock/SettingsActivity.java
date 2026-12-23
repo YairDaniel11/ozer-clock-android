@@ -54,10 +54,10 @@ public final class SettingsActivity extends Activity {
         list.removeAllViews();
 
         list.addView(ui.section("שעון חדש - ברירות מחדל"));
-        Dialogs.row(ui, list, "נודניק", Prefs.SNOOZE_NAMES[Prefs.indexOf(Prefs.SNOOZES, Prefs.defSnooze(this), 0)], new View.OnClickListener() {
+        Dialogs.row(ui, list, "נודניק", Prefs.snoozeName(Prefs.defSnooze(this)), new View.OnClickListener() {
             @Override public void onClick(View v) {
-                ui.choose("נודניק", Prefs.SNOOZE_NAMES, Prefs.indexOf(Prefs.SNOOZES, Prefs.defSnooze(SettingsActivity.this), -1), new Ui.OnChoose() {
-                    @Override public void onChoose(int i) { Prefs.setDefSnooze(SettingsActivity.this, Prefs.SNOOZES[i]); done(); }
+                Dialogs.snooze(ui, SettingsActivity.this, Prefs.defSnooze(SettingsActivity.this), new Dialogs.OnMinutes() {
+                    @Override public void onMinutes(int m) { Prefs.setDefSnooze(SettingsActivity.this, m); done(); }
                 });
             }
         });
@@ -91,6 +91,15 @@ public final class SettingsActivity extends Activity {
                         Prefs.setDefNoRest(SettingsActivity.this, i == 2);
                         done();
                     }
+                });
+            }
+        });
+
+        list.addView(ui.section("בזמן הצלצול (לכל השעונים)"));
+        Dialogs.row(ui, list, "מקש אישור (הכפתור המסומן)", Ring.KEY_NAMES[Prefs.ringKey(this)], new View.OnClickListener() {
+            @Override public void onClick(View v) {
+                ui.choose("מה עושה מקש אישור כשהשעון מצלצל?", Ring.KEY_NAMES, Prefs.ringKey(SettingsActivity.this), new Ui.OnChoose() {
+                    @Override public void onChoose(int i) { Prefs.setRingKey(SettingsActivity.this, i); done(); }
                 });
             }
         });

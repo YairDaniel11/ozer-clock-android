@@ -253,6 +253,55 @@ final class Dialogs {
         return holder[0];
     }
 
+    interface OnMinutes {
+        void onMinutes(int minutes);
+    }
+
+    /** בחירת נודניק: הזמנים המוכנים, ובסוף מספר אחר של דקות. current = הערך הנוכחי (0 = בלי). */
+    static void snooze(final Ui ui, final Context ctx, final int current, final OnMinutes cb) {
+        final int n = Prefs.SNOOZES.length;
+        String[] names = java.util.Arrays.copyOf(Prefs.SNOOZE_NAMES, n + 1);
+        int sel = Prefs.indexOf(Prefs.SNOOZES, current, n);
+        names[n] = sel == n ? "זמן אחר (" + Prefs.snoozeName(current) + ")..." : "זמן אחר...";
+        ui.choose("נודניק", names, sel, new Ui.OnChoose() {
+            @Override public void onChoose(int i) {
+                if (i < n) cb.onMinutes(Prefs.SNOOZES[i]);
+                else minutes(ui, ctx, "נודניק - כמה דקות?", current > 0 ? current : 10, Prefs.SNOOZE_MIN, Prefs.SNOOZE_MAX, cb);
+            }
+        });
+    }
+
+    /** בחירת מספר דקות בגלגל אחד: גוללים, חצים למעלה/למטה, או מקלידים ספרות. */
+    static Dialog minutes(final Ui ui, Context ctx, String title, int value, int min, int max, final OnMinutes cb) {
+        LinearLayout inner = ui.column();
+        final Wheel w = new Wheel(ctx, ui, min, max, value);
+        LinearLayout row = ui.row();
+        row.setGravity(Gravity.CENTER);
+        row.addView(captioned(ui, w, "דקות"));
+        inner.addView(row, Ui.lp(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+        final Dialog d = base(ui, ctx, title, inner);
+        final TextView ok = ui.filled("אישור");
+        ok.setOnClickListener(new View.OnClickListener() {
+            @Override public void onClick(View v) {
+                d.dismiss();
+                cb.onMinutes(w.getValue());
+            }
+        });
+        TextView cancel = ui.cancelButton(d, null);
+        inner.addView(ui.pair(ok, cancel));
+        w.leftTarget = ok;
+        w.rightTarget = cancel;
+        w.onFilled = new Runnable() {
+            @Override public void run() { ok.requestFocus(); }
+        };
+        w.onEnter = new Runnable() {
+            @Override public void run() { ok.performClick(); }
+        };
+        d.show();
+        w.requestFocus();
+        return d;
+    }
+
     /** שורת "שעות : דקות" (שעות משמאל, דקות מימין, בלי קשר לכיוון הטקסט), עם כיתוב מתחת לכל גלגל. */
     private static LinearLayout wheelsRow(Ui ui, Context ctx, Wheel hp, Wheel mp) {
         LinearLayout wheels = ui.row();

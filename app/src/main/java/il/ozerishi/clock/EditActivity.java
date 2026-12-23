@@ -152,17 +152,16 @@ public final class EditActivity extends Activity {
                 fill();
             }
         });
-        Dialogs.row(ui, list, "נודניק", Prefs.SNOOZE_NAMES[Prefs.indexOf(Prefs.SNOOZES, a.snooze, 0)].replace("בלי נודניק", "בלי"),
-                new View.OnClickListener() {
-                    @Override public void onClick(View v) {
-                        ui.choose("נודניק", Prefs.SNOOZE_NAMES, Prefs.indexOf(Prefs.SNOOZES, a.snooze, -1), new Ui.OnChoose() {
-                            @Override public void onChoose(int i) {
-                                a.snooze = Prefs.SNOOZES[i];
-                                fill();
-                            }
-                        });
+        Dialogs.row(ui, list, "נודניק", a.snooze > 0 ? Prefs.snoozeName(a.snooze) : "בלי", new View.OnClickListener() {
+            @Override public void onClick(View v) {
+                Dialogs.snooze(ui, EditActivity.this, a.snooze, new Dialogs.OnMinutes() {
+                    @Override public void onMinutes(int m) {
+                        a.snooze = m;
+                        fill();
                     }
                 });
+            }
+        });
         Dialogs.row(ui, list, "השתקה אוטומטית", Prefs.SILENCE_NAMES[Prefs.indexOf(Prefs.SILENCES, a.silence, 3)],
                 new View.OnClickListener() {
                     @Override public void onClick(View v) {
@@ -226,23 +225,30 @@ public final class EditActivity extends Activity {
     // ---------- בחירות ----------
 
     private void chooseTime() {
+        // שעון קיים נשאר מהסוג שלו (שעה קבועה או לפי זמני היום). השאלה איזה סוג - רק בשעון חדש
+        if (!isNew) {
+            if (a.zman >= 0) chooseZman();
+            else chooseHour();
+            return;
+        }
         ui.choose("שעה", new String[]{"שעה קבועה", "לפי זמני היום (נץ, שקיעה...)"}, a.zman >= 0 ? 1 : 0, new Ui.OnChoose() {
             @Override public void onChoose(int i) {
-                if (i == 0) {
-                    Dialogs.time(ui, EditActivity.this, "שעה", a.hour * 60 + a.minute, new Dialogs.OnTime() {
-                        @Override public void onTime(int m) {
-                            a.zman = -1;
-                            a.offset = 0;
-                            a.hour = m / 60;
-                            a.minute = m % 60;
-                            fill();
-                        }
-                    }, null, null);
-                } else {
-                    chooseZman();
-                }
+                if (i == 0) chooseHour();
+                else chooseZman();
             }
         });
+    }
+
+    private void chooseHour() {
+        Dialogs.time(ui, this, "שעה", a.hour * 60 + a.minute, new Dialogs.OnTime() {
+            @Override public void onTime(int m) {
+                a.zman = -1;
+                a.offset = 0;
+                a.hour = m / 60;
+                a.minute = m % 60;
+                fill();
+            }
+        }, null, null);
     }
 
     private static final int[] OFFSETS = {-120, -90, -60, -45, -30, -20, -15, -10, -5, 0, 5, 10, 15, 20, 30, 45, 60};

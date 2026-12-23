@@ -47,6 +47,14 @@ final class Prefs {
 
     static final int[] SNOOZES = {0, 3, 5, 9, 10, 15, 20, 30};
     static final String[] SNOOZE_NAMES = {"בלי נודניק", "3 דקות", "5 דקות", "9 דקות", "10 דקות", "15 דקות", "20 דקות", "30 דקות"};
+    /** גבולות לנודניק שנבחר במספר (המקסימום זהה ל-Json ול-Link). */
+    static final int SNOOZE_MIN = 1, SNOOZE_MAX = 120;
+
+    /** "10 דקות" / "בלי נודניק" - גם לערך שלא ברשימה (נבחר במספר, או הגיע מהעוזר). */
+    static String snoozeName(int minutes) {
+        return minutes <= 0 ? SNOOZE_NAMES[0] : Schedule.duration(minutes);
+    }
+
     static final int[] SILENCES = {1, 3, 5, 10, 15, 20, 30, 0};
     static final String[] SILENCE_NAMES = {"אחרי דקה", "אחרי 3 דקות", "אחרי 5 דקות", "אחרי 10 דקות", "אחרי 15 דקות",
             "אחרי 20 דקות", "אחרי 30 דקות", "אף פעם"};
@@ -90,6 +98,12 @@ final class Prefs {
     /** הגברה הדרגתית של הצליל (בחצי הדקה הראשונה). */
     static boolean gradual(Context c) { return sp(c).getBoolean("gradual", false); }
     static void setGradual(Context c, boolean v) { sp(c).edit().putBoolean("gradual", v).apply(); }
+
+    /** הכפתור המסומן כשהשעון מתחיל לצלצל (מקש אישור לוחץ עליו): Ring.KEY_DISMISS / KEY_SNOOZE. */
+    static int ringKey(Context c) {
+        return sp(c).getInt("ring_key", Ring.KEY_DISMISS) == Ring.KEY_SNOOZE ? Ring.KEY_SNOOZE : Ring.KEY_DISMISS;
+    }
+    static void setRingKey(Context c, int v) { sp(c).edit().putInt("ring_key", v).apply(); }
 
     // ---------- טיימר ----------
 
