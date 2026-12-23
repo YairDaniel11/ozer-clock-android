@@ -3,7 +3,7 @@ import subprocess, sys, re, time, xml.etree.ElementTree as T
 def sh(*a): return subprocess.run(['adb','shell']+list(a),capture_output=True,text=True,errors='replace').stdout
 def tree():
     for i in range(4):
-        sh('rm','-f','/sdcard/u.xml'); sh('uiautomator','dump','/sdcard/u.xml'); x=sh('cat','/sdcard/u.xml')
+        sh('rm','-f','/data/local/tmp/u.xml'); sh('uiautomator','dump','/data/local/tmp/u.xml'); x=sh('cat','/data/local/tmp/u.xml')
         try: return T.fromstring(x[x.index('<?xml'):].strip())
         except Exception: time.sleep(1)
     print('NO DUMP'); sys.exit(1)

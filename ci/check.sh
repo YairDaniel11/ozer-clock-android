@@ -4,12 +4,13 @@ C=~/.android/avd/qin.avd/config.ini
 sed -i '/hw.lcd\|hw.ramSize\|hw.dPad\|hw.mainKeys\|hw.keyboard/d' $C
 printf "hw.lcd.width=$W\nhw.lcd.height=$H\nhw.lcd.density=$D\nhw.ramSize=2048\nhw.dPad=yes\nhw.mainKeys=yes\nhw.keyboard=yes\n" >> $C
 [ $TOUCH = 0 ] && echo "hw.screen=no-touch" >> $C
-emulator -avd qin -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader_indirect -memory 2048 > /tmp/emu.log 2>&1 &
+mksdcard 200M /tmp/sd.img
+emulator -avd qin -sdcard /tmp/sd.img -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader_indirect -memory 2048 > /tmp/emu.log 2>&1 &
 timeout 200 adb wait-for-device
 for i in $(seq 120); do [ "$(timeout 5 adb shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')" = 1 ] && break; sleep 2; done; sleep 10
 adb root; sleep 4; timeout 60 adb wait-for-device; adb shell getprop ro.build.version.release; adb shell wm size
 A=il.ozerishi.clock; N=0; P=/data/data/$A; BAD=0
-shot(){ N=$((N+1)); sleep 1; adb shell screencap -p /sdcard/s.png; adb pull /sdcard/s.png s.png >/dev/null 2>&1; convert s.png -resize 480x -quality 75 s.jpg; echo "@@SHOT $(printf %02d $N) $1 $(base64 -w0 s.jpg)"; }
+shot(){ N=$((N+1)); sleep 1; adb shell screencap -p /data/local/tmp/s.png; adb pull /data/local/tmp/s.png s.png >/dev/null 2>&1; convert s.png -resize 480x -quality 75 s.jpg; echo "@@SHOT $(printf %02d $N) $1 $(base64 -w0 s.jpg)"; }
 ui(){ python3 ci/ui.py "$@"; }
 k(){ for x in "$@"; do adb shell input keyevent $x; sleep 0.7; done; }
 is(){ if [[ "$2" == *"$3"* ]]; then echo "PASS $1: $2"; else echo "FAIL $1: got '$2' want '$3'"; BAD=1; fi; }
@@ -23,7 +24,8 @@ al=lambda i,l,**k:dict(dict(id=i,hour=6,minute=15,days=127,no_rest=False,chol_ha
 print(json.dumps(dict(format=1,next_id=5,alarms=[al(1,"kavua"),al(2,"zman",zman=4,offset=-25),al(3,"sheva",snooze=7,hour=8)],timers=[]),ensure_ascii=False))
 PY
 adb push /tmp/clock.json $P/files/clock.json >/dev/null 2>&1; adb shell chmod 666 $P/files/clock.json; adb shell "chown \$(stat -c %u:%g $P 2>/dev/null || ls -ld $P | awk '{print \$2\":\"\$3}') $P/files/clock.json" 2>/dev/null; [ $API -ge 23 ] && adb shell restorecon $P/files/clock.json; }
-ringnow(){ # תווית, הארכה: קובע שעון לדקה הבאה ומחכה לצלצול
+ringnow(){ # קובע שעון לדקה הבאה ומחכה לצלצול. האפליקציה פתוחה: באנדרואיד חדש מסך הצלצול לא נפתח מעל אפליקציה אחרת
+  adb shell am start -W -n $A/.MainActivity >/dev/null; sleep 1
   local t=$(( $(adb shell date +%s | tr -d '\r') )); local s=$((t%60)); [ $s -gt 45 ] && sleep $((62-s))
   local h=$(adb shell date +%H | tr -d '\r') m=$(adb shell date +%M | tr -d '\r'); local x=$(( (10#$h*60+10#$m+1)%1440 ))
   adb shell am start -W -a android.intent.action.SET_ALARM --ei android.intent.extra.alarm.HOUR $((x/60)) --ei android.intent.extra.alarm.MINUTES $((x%60)) --es android.intent.extra.alarm.MESSAGE $1 --ez android.intent.extra.alarm.SKIP_UI true -n $A/.ApiActivity >/dev/null
@@ -56,13 +58,12 @@ ui texts; ringnow aa; F="$(ui focus)"; is "ברירת מחדל: מיקוד" "$F"
 adb shell am start -W -n $A/.SettingsActivity >/dev/null; sleep 2; sel "מקש אישור"; shot key-choose; sel "נודניק"; shot key-row; is "נשמר נודניק" "$(pref ring_key)" 'value="1"'; k 3
 ringnow bb; is "נודניק: מיקוד" "$(ui focus)" "נודניק 2 דקות"; shot ring-snooze; k 23; sleep 2; is "אישור = נודניק 2" "$(snoozed bb)" "2"
 if [ $TOUCH = 1 ]; then
-  adb shell am start -W -n $A/.MainActivity >/dev/null; sleep 1
-  ringnow cc 'adb shell input swipe $((W/2)) $((H*3/4)) $((W/2)) $((H/2)) 200; adb shell input keyevent 3'; is "אחרי נגיעה: מיקוד" "$(ui focus)" "נודניק"; k 23; sleep 2; is "אחרי נגיעה: אישור ראשון פועל" "$(snoozed cc)" "2"
+  ringnow cc 'adb shell input swipe $((W/2)) $((H*3/4)) $((W/2)) $((H/2)) 200'; is "אחרי נגיעה: מיקוד" "$(ui focus)" "נודניק"; k 23; sleep 2; is "אחרי נגיעה: אישור ראשון פועל" "$(snoozed cc)" "2"
   ringnow dd; ui tap "כיבוי"; sleep 2; is "נגיעה אחת בכיבוי" "$(snoozed dd)" "0"; adb shell dumpsys window windows | grep -E "mCurrentFocus" | grep -q RingActivity && { echo "note: a window still rings"; ui texts; }
   ringnow ee; ui tap "נודניק"; sleep 2; is "נגיעה אחת בנודניק" "$(snoozed ee)" "2"
 fi
 ringnow ff; k 20; is "מעבר בחץ לכיבוי" "$(ui focus)" "כיבוי"; k 18; sleep 2; is "# מכבה" "$(snoozed ff)" "0"
-adb shell am start -W -a android.intent.action.SET_TIMER --ei android.intent.extra.alarm.LENGTH 6 --ez android.intent.extra.alarm.SKIP_UI true -n $A/.ApiActivity >/dev/null
+adb shell am start -W -n $A/.MainActivity >/dev/null; sleep 1; adb shell am start -W -a android.intent.action.SET_TIMER --ei android.intent.extra.alarm.LENGTH 6 --ez android.intent.extra.alarm.SKIP_UI true -n $A/.ApiActivity >/dev/null
 for i in $(seq 15); do sleep 2; T="$(ui texts)"; [[ "$T" == *עצירה* ]] && break; done; is "טיימר: מיקוד על עצירה" "$(ui focus)" "עצירה"; shot timer; k 23; sleep 1
 is "הבחירה בגיבוי" "$(adb shell cat /sdcard/Ozer/clock-backup.json /sdcard/Android/data/$A/files/Ozer/clock-backup.json /sdcard/Android/data/$A/files/clock-backup.json 2>/dev/null | grep -o ring_key | head -1)" "ring_key"
 echo "@@LOG"; adb shell cat $(adb shell find /sdcard/ -name "*.txt" -path "*zer*" 2>/dev/null | tr -d '\r') 2>/dev/null | tail -40
