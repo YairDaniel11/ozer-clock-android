@@ -25,22 +25,22 @@ print(json.dumps(dict(format=1,next_id=5,alarms=[al(1,"kavua"),al(2,"zman",zman=
 PY
 adb push /tmp/clock.json $P/files/clock.json >/dev/null 2>&1; adb shell chmod 666 $P/files/clock.json; adb shell "chown \$(stat -c %u:%g $P 2>/dev/null || ls -ld $P | awk '{print \$2\":\"\$3}') $P/files/clock.json" 2>/dev/null; [ $API -ge 23 ] && adb shell restorecon $P/files/clock.json; }
 ringnow(){ # קובע שעון לדקה הבאה ומחכה לצלצול. האפליקציה פתוחה: באנדרואיד חדש מסך הצלצול לא נפתח מעל אפליקציה אחרת
-  adb shell am start -W -n $A/.MainActivity >/dev/null; sleep 1
+  timeout 12 adb shell am start -n $A/.MainActivity >/dev/null; sleep 1
   local t=$(( $(adb shell date +%s | tr -d '\r') )); local s=$((t%60)); [ $s -gt 45 ] && sleep $((62-s))
   local h=$(adb shell date +%H | tr -d '\r') m=$(adb shell date +%M | tr -d '\r'); local x=$(( (10#$h*60+10#$m+1)%1440 ))
-  adb shell am start -W -a android.intent.action.SET_ALARM --ei android.intent.extra.alarm.HOUR $((x/60)) --ei android.intent.extra.alarm.MINUTES $((x%60)) --es android.intent.extra.alarm.MESSAGE $1 --ez android.intent.extra.alarm.SKIP_UI true -n $A/.ApiActivity >/dev/null
+  timeout 12 adb shell am start -a android.intent.action.SET_ALARM --ei android.intent.extra.alarm.HOUR $((x/60)) --ei android.intent.extra.alarm.MINUTES $((x%60)) --es android.intent.extra.alarm.MESSAGE $1 --ez android.intent.extra.alarm.SKIP_UI true -n $A/.ApiActivity >/dev/null
   [ -n "$2" ] && { sleep 1; eval "$2"; }
   for i in $(seq 50); do adb shell dumpsys window windows | grep -E "mCurrentFocus|mFocusedWindow" | grep -q RingActivity && { sleep 2; echo "ringing $1"; return; }; adb shell dumpsys activity activities | grep -E "ResumedActivity" | grep -q RingActivity && { sleep 2; echo "ringing $1"; return; }; sleep 2; done; echo "FAIL $1 not ringing"; BAD=1; }
 G=""; [ $API -ge 23 ] && G="-g"
 adb install $G -r old.apk | tail -1; adb shell dumpsys package $A | grep -m1 versionName
-adb shell am start -W -n $A/.MainActivity >/dev/null; sleep 4; k 4
-sa(){ adb shell am start -W -a android.intent.action.SET_ALARM --ei android.intent.extra.alarm.HOUR $1 --ei android.intent.extra.alarm.MINUTES $2 --es android.intent.extra.alarm.MESSAGE $3 --ez android.intent.extra.alarm.SKIP_UI true -n $A/.ApiActivity >/dev/null; sleep 1; }
+timeout 12 adb shell am start -n $A/.MainActivity >/dev/null; sleep 4; k 4
+sa(){ timeout 12 adb shell am start -a android.intent.action.SET_ALARM --ei android.intent.extra.alarm.HOUR $1 --ei android.intent.extra.alarm.MINUTES $2 --es android.intent.extra.alarm.MESSAGE $3 --ez android.intent.extra.alarm.SKIP_UI true -n $A/.ApiActivity >/dev/null; sleep 1; }
 sa 5 40 aa; sa 7 25 bb
-adb shell am start -W -n $A/.SettingsActivity >/dev/null; sleep 2; ui tap "השתקה אוטומטית"; sleep 1; ui tap "אחרי 3 דקות"; sleep 2
+timeout 12 adb shell am start -n $A/.SettingsActivity >/dev/null; sleep 2; ui tap "השתקה אוטומטית"; sleep 1; ui tap "אחרי 3 דקות"; sleep 2
 B="$(adb shell cat $P/files/clock.json | tr -d '\r')"; S="$(pref def_silence)"
 adb install -r app/build/outputs/apk/debug/ozer-clock.apk | tail -1; sleep 3
 is "גרסה" "$(adb shell dumpsys package $A | grep -m1 versionName)" "v1.6"
-adb shell am start -W -n $A/.MainActivity >/dev/null; sleep 3; shot after
+timeout 12 adb shell am start -n $A/.MainActivity >/dev/null; sleep 3; shot after
 C="$(adb shell cat $P/files/clock.json | tr -d '\r')"; python3 - "$B" "$C" <<'PY' && echo "PASS alarms kept" || { echo "FAIL alarms"; BAD=1; }
 import json,sys
 a,b=[[{k:v for k,v in x.items() if k not in("next_at",)} for x in json.loads(s)["alarms"]] for s in sys.argv[1:3]]
