@@ -34,6 +34,8 @@ import java.util.Set;
 public final class MainActivity extends Activity implements Clock.Listener {
 
     static final String EXTRA_TAB = "tab";
+    /** נפתח מהתראת "שעונים שפוספסו" - הרשימה נקראה. */
+    static final String EXTRA_MISSED_SEEN = "missedSeen";
     private static final int REQ_PERMS = 1;
 
     private Ui ui;
@@ -58,6 +60,8 @@ public final class MainActivity extends Activity implements Clock.Listener {
         super.onCreate(b);
         Files.initLog(this);
         tab = getIntent().getIntExtra(EXTRA_TAB, 0);
+        if (getIntent().getBooleanExtra(EXTRA_MISSED_SEEN, false)) Notifier.missedSeen(this);
+        if (b == null && tab == 0) focusId = openingFocus();
         build();
         firstRun();
         Updater.autoCheck(this, ui);
@@ -65,6 +69,7 @@ public final class MainActivity extends Activity implements Clock.Listener {
 
     @Override protected void onNewIntent(Intent i) {
         super.onNewIntent(i);
+        if (i.getBooleanExtra(EXTRA_MISSED_SEEN, false)) Notifier.missedSeen(this);
         if (i.hasExtra(EXTRA_TAB)) {
             tab = i.getIntExtra(EXTRA_TAB, 0);
             selecting = false;
@@ -155,6 +160,15 @@ public final class MainActivity extends Activity implements Clock.Listener {
         View f = getCurrentFocus();
         if (f != null && f.getTag() instanceof Integer) focusId = (Integer) f.getTag();
         boolean tabFocused = f == tabAlarms || f == tabTimers;
+        // מיקום השורה הממוקדת (לפני הבנייה מחדש): אם היא נמחקה - המיקוד עובר לשכנה ולא לכפתור ההוספה
+        boolean onChip = false;
+        int rowIndex = -1;
+        if (f != null && f.getParent() == content) {
+            rowIndex = content.indexOfChild(f);
+        } else if (f != null && f.getParent() instanceof View && ((View) f.getParent()).getParent() == content) {
+            onChip = true;
+            rowIndex = content.indexOfChild((View) f.getParent());
+        }
         tabAlarms.setSelected(tab == 0);
         tabTimers.setSelected(tab == 1);
         tabAlarms.setTextColor(tab == 0 ? ui.primary : ui.onSurfaceVariant);
@@ -178,8 +192,33 @@ public final class MainActivity extends Activity implements Clock.Listener {
                     : "✱ חדש · אישור/0 השהיה/המשך · תפריט = פעולות · # הגדרות");
         }
         if (tabFocused) return;
-        if (restore != null) restore.requestFocus();
-        else if (f == null || f.getParent() == null) addBtn.requestFocus();
+        boolean same = restore != null;
+        if (restore == null && rowIndex >= 0) restore = nearestRow(rowIndex);
+        if (restore != null) {
+            // אחרי לחיצה על "פעיל/כבוי" - המיקוד נשאר על הכפתור ולא קופץ לשורה. אם הפריט נמחק (למשל
+            // טיימר שבוטל) - המיקוד על השורה השכנה עצמה, כדי שאישור נוסף לא יבטל גם אותה
+            if (same && onChip && restore instanceof ViewGroup && ((ViewGroup) restore).getChildCount() > 1) {
+                View chip = ((ViewGroup) restore).getChildAt(((ViewGroup) restore).getChildCount() - 1);
+                if (chip.isFocusable()) restore = chip;
+            }
+            restore.requestFocus();
+        } else if (f == null || f.getParent() == null) {
+            addBtn.requestFocus();
+        }
+    }
+
+    /** השורה הקרובה ביותר למקום שבו הייתה שורה (קודם הבאה במקומה, אחרת הקודמת), או null. */
+    private View nearestRow(int index) {
+        int n = content.getChildCount();
+        for (int i = Math.max(0, Math.min(index, n - 1)); i < n; i++) {
+            View v = content.getChildAt(i);
+            if (v.getTag() instanceof Integer && v.isFocusable()) return v;
+        }
+        for (int i = Math.min(index, n) - 1; i >= 0; i--) {
+            View v = content.getChildAt(i);
+            if (v.getTag() instanceof Integer && v.isFocusable()) return v;
+        }
+        return null;
     }
 
     // ---------- שעונים ----------
@@ -221,7 +260,7 @@ public final class MainActivity extends Activity implements Clock.Listener {
         LinearLayout col = ui.column();
         int fg = a.enabled || a.snoozeUntil > now ? ui.onSurface : ui.onSurfaceVariant;
         String time = Schedule.hm(a.hour, a.minute);
-        TextView t = ui.text((selecting ? (sel ? "☑ " : "☐ ") : "") + time, 30, fg, true);
+        TextView t = ui.text(time, 30, fg, true);
         col.addView(t);
         StringBuilder info = new StringBuilder();
         if (a.label.length() > 0) info.append(a.label).append(" · ");
@@ -237,7 +276,10 @@ public final class MainActivity extends Activity implements Clock.Listener {
         col.addView(ui.text(status, 13, a.enabled ? ui.primary : ui.onSurfaceVariant, false));
         row.addView(col, Ui.lp(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
 
-        if (!selecting) {
+        if (selecting) {
+            row.addView(selectMark(sel), Ui.lp(ui.dp(30), ui.dp(30)));
+            row.setContentDescription(time + (sel ? ", נבחר" : ", לא נבחר"));
+        } else {
             TextView sw = ui.chip(a.enabled ? "פעיל" : "כבוי");
             sw.setTag(a.id);
             sw.setTextColor(a.enabled ? ui.primary : ui.onSurfaceVariant);
@@ -253,6 +295,8 @@ public final class MainActivity extends Activity implements Clock.Listener {
                 if (selecting) {
                     focusId = a.id;
                     if (!selected.remove(a.id)) selected.add(a.id);
+                    // הסרת הסימון האחרון = יציאה ממצב בחירה (וכפתור "מחיקת הנבחרים" חוזר להיות "שעון חדש")
+                    if (selected.isEmpty()) selecting = false;
                     refresh();
                 } else {
                     edit(a.id);
@@ -273,6 +317,26 @@ public final class MainActivity extends Activity implements Clock.Listener {
         });
         content.addView(row, ui.margins(Ui.lp(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT), 0, 0, 0, 8));
         return row;
+    }
+
+    /** סימון בחירה: עיגול ריק, או עיגול מלא בצבע הראשי עם ✓. */
+    private View selectMark(boolean sel) {
+        TextView m = new TextView(this);
+        m.setGravity(Gravity.CENTER);
+        m.setTextSize(17);
+        m.setTypeface(android.graphics.Typeface.DEFAULT_BOLD);
+        android.graphics.drawable.GradientDrawable g = new android.graphics.drawable.GradientDrawable();
+        g.setShape(android.graphics.drawable.GradientDrawable.OVAL);
+        g.setColor(sel ? ui.primary : 0);
+        g.setStroke(ui.dp(2), sel ? ui.primary : ui.onSurfaceVariant);
+        m.setBackgroundDrawable(g);
+        if (sel) {
+            m.setText("\u2713");
+            m.setTextColor(ui.onPrimary);
+        }
+        m.setFocusable(false);
+        m.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
+        return m;
     }
 
     private void toggle(int id) {
@@ -302,8 +366,7 @@ public final class MainActivity extends Activity implements Clock.Listener {
             newTimer();
             return;
         }
-        int def = 6 * 60 + 30;
-        Dialogs.time(ui, this, "שעון חדש - באיזו שעה?", def, new Dialogs.OnTime() {
+        Dialogs.time(ui, this, "שעון חדש - באיזו שעה?", nowMinutes(), new Dialogs.OnTime() {
             @Override public void onTime(int m) {
                 startActivity(new Intent(MainActivity.this, EditActivity.class)
                         .putExtra(EditActivity.EXTRA_NEW, true).putExtra(EditActivity.EXTRA_MINUTES, m));
@@ -316,9 +379,23 @@ public final class MainActivity extends Activity implements Clock.Listener {
         });
     }
 
+    /** בפתיחת האפליקציה: השעון הקרוב שאמור לצלצל, ואם אין כזה - הראשון ברשימה (-1 = אין שעונים). */
+    private int openingFocus() {
+        long[] next = Clock.next(this);
+        if (next != null) return (int) next[1];
+        List<Alarm> list = Store.get(this).alarms();
+        return list.isEmpty() ? -1 : list.get(0).id;
+    }
+
+    /** השעה עכשיו בדקות - נקודת ההתחלה של בחירת השעה בשעון חדש. */
+    private static int nowMinutes() {
+        java.util.Calendar c = java.util.Calendar.getInstance();
+        return c.get(java.util.Calendar.HOUR_OF_DAY) * 60 + c.get(java.util.Calendar.MINUTE);
+    }
+
     /** שעון מהיר: רק שעה, כל השאר לפי ברירות המחדל. */
     private void quickAdd() {
-        Dialogs.time(ui, this, "שעון מהיר (ברירות המחדל)", 6 * 60 + 30, new Dialogs.OnTime() {
+        Dialogs.time(ui, this, "שעון מהיר (ברירות המחדל)", nowMinutes(), new Dialogs.OnTime() {
             @Override public void onTime(int m) {
                 int id = Clock.save(MainActivity.this, Clock.newAlarm(MainActivity.this, m / 60, m % 60));
                 focusId = id;
@@ -351,6 +428,7 @@ public final class MainActivity extends Activity implements Clock.Listener {
         c.copySettings(a);
         c.enabled = a.enabled;
         focusId = Clock.save(this, c);
+        Toast.makeText(this, "השעון שוכפל", Toast.LENGTH_SHORT).show();
     }
 
     private void confirmDelete(final int id) {
@@ -393,12 +471,25 @@ public final class MainActivity extends Activity implements Clock.Listener {
                     + (t.state == Timer.PAUSED ? " · מושהה" : t.state == Timer.FIRED ? " · הסתיים" : " · מסתיים ב-" + Schedule.hm(t.endAt));
             col.addView(ui.text(info, 14, ui.onSurfaceVariant, false));
             row.addView(col, Ui.lp(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+            // כפתורים גלויים (גם למגע): השהיה/המשך מעל ביטול
+            LinearLayout btns = ui.column();
+            if (t.state == Timer.RUNNING || t.state == Timer.PAUSED) {
+                TextView pause = ui.chip(t.state == Timer.RUNNING ? "השהיה" : "המשך");
+                pause.setTag(t.id);
+                pause.setContentDescription(t.state == Timer.RUNNING ? "השהה את הטיימר" : "המשך את הטיימר");
+                pause.setOnClickListener(new View.OnClickListener() {
+                    @Override public void onClick(View v) { pauseResume(t.id); }
+                });
+                btns.addView(pause, ui.margins(Ui.lp(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT), 0, 0, 0, 6));
+            }
             TextView cancel = ui.chip("ביטול");
             cancel.setTag(t.id);
+            cancel.setContentDescription("בטל את הטיימר");
             cancel.setOnClickListener(new View.OnClickListener() {
                 @Override public void onClick(View v) { Clock.cancelTimer(MainActivity.this, t.id); }
             });
-            row.addView(cancel, Ui.lp(ui.dp(72), ViewGroup.LayoutParams.WRAP_CONTENT));
+            btns.addView(cancel, Ui.lp(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+            row.addView(btns, Ui.lp(ui.dp(72), ViewGroup.LayoutParams.WRAP_CONTENT));
             row.setOnClickListener(new View.OnClickListener() {
                 @Override public void onClick(View v) { pauseResume(t.id); }
             });
@@ -453,17 +544,18 @@ public final class MainActivity extends Activity implements Clock.Listener {
                 for (Alarm a : Store.get(MainActivity.this).alarms()) selected.add(a.id);
                 refresh();
             } });
-            names.add("ביטול הבחירה");
-            acts.add(new Runnable() { @Override public void run() { selected.clear(); refresh(); } });
             names.add("יציאה ממצב בחירה");
             acts.add(new Runnable() { @Override public void run() { exitSelection(); } });
         } else if (tab == 0) {
             final Alarm a = id > 0 ? Store.get(this).alarm(id) : null;
             if (a != null) {
+                // הסדר לפי בקשת המשתמש: מחיקה, עריכה, שכפול. כיבוי/הפעלה - במקש 0 ובכפתור שבשורה
+                names.add("מחיקה");
+                acts.add(new Runnable() { @Override public void run() { confirmDelete(a.id); } });
                 names.add("עריכה");
                 acts.add(new Runnable() { @Override public void run() { edit(a.id); } });
-                names.add(a.enabled ? "כיבוי" : "הפעלה");
-                acts.add(new Runnable() { @Override public void run() { toggle(a.id); } });
+                names.add("שכפול");
+                acts.add(new Runnable() { @Override public void run() { duplicate(a.id); } });
                 if (a.enabled) {
                     if (a.skip > System.currentTimeMillis()) {
                         names.add("ביטול הדילוג");
@@ -480,15 +572,11 @@ public final class MainActivity extends Activity implements Clock.Listener {
                     names.add("ביטול הנודניק");
                     acts.add(new Runnable() { @Override public void run() { Clock.dismiss(MainActivity.this, a.id); } });
                 }
-                names.add("שכפול");
-                acts.add(new Runnable() { @Override public void run() { duplicate(a.id); } });
-                names.add("מחיקה");
-                acts.add(new Runnable() { @Override public void run() { confirmDelete(a.id); } });
             }
-            names.add("שעון חדש");
-            acts.add(new Runnable() { @Override public void run() { add(); } });
             names.add("שעון מהיר (ברירות המחדל)");
             acts.add(new Runnable() { @Override public void run() { quickAdd(); } });
+            names.add("שעון חדש");
+            acts.add(new Runnable() { @Override public void run() { add(); } });
             if (!Store.get(this).alarms().isEmpty()) {
                 names.add("בחירה מרובה");
                 acts.add(new Runnable() { @Override public void run() {
@@ -584,15 +672,21 @@ public final class MainActivity extends Activity implements Clock.Listener {
         }
         if (f.getParent() == content && f.getTag() instanceof Integer) {
             ViewGroup row = (ViewGroup) f;
-            if (left && row.getChildCount() > 1) row.getChildAt(row.getChildCount() - 1).requestFocus();
+            View last = row.getChildCount() > 1 ? row.getChildAt(row.getChildCount() - 1) : null;
+            // בטיימר הכפתורים בעמודה (השהיה מעל ביטול): מתחילים בראשון
+            if (last instanceof ViewGroup && !last.isFocusable() && ((ViewGroup) last).getChildCount() > 0)
+                last = ((ViewGroup) last).getChildAt(0);
+            if (left && last != null) last.requestFocus();
             else addBtn.requestFocus();
             return true;
         }
-        View p = (View) f.getParent();
-        if (p != null && p.getParent() == content && p.getTag() instanceof Integer) {
-            if (left) addBtn.requestFocus();
-            else p.requestFocus();
-            return true;
+        // מכפתור של שורה (ישירות בשורה, או בעמודת הכפתורים שלה)
+        for (View p = (View) f.getParent(); p != null && p != content; p = p.getParent() instanceof View ? (View) p.getParent() : null) {
+            if (p.getParent() == content && p.getTag() instanceof Integer) {
+                if (left) addBtn.requestFocus();
+                else p.requestFocus();
+                return true;
+            }
         }
         return false;
     }

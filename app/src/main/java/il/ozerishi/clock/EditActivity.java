@@ -29,6 +29,9 @@ public final class EditActivity extends Activity {
     private String original;
     private boolean isNew;
     private LinearLayout list;
+    private TextView save;
+    /** בפתיחה של שעון חדש המיקוד על "שמירה" (השעה כבר נבחרה), ולא על השורה הראשונה. */
+    private boolean focusSave;
 
     @Override protected void onCreate(Bundle b) {
         Ui.applyTheme(this);
@@ -51,6 +54,7 @@ public final class EditActivity extends Activity {
             }
         }
         original = signature(a);
+        focusSave = isNew && b == null;
         build();
         if (isNew && i.getBooleanExtra(EXTRA_ZMAN, false) && b == null) chooseZman();
     }
@@ -93,7 +97,8 @@ public final class EditActivity extends Activity {
         sv.addView(list);
         root.addView(sv, Ui.lp(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f));
 
-        TextView save = ui.filled("שמירה");
+        save = ui.filled("שמירה");
+        save.setId(View.generateViewId());
         save.setOnClickListener(new View.OnClickListener() {
             @Override public void onClick(View v) { save(); }
         });
@@ -102,7 +107,7 @@ public final class EditActivity extends Activity {
             @Override public void onClick(View v) { finish(); }
         });
         // שמירה משמאל, ביטול מימין
-        root.addView(ui.bar(save, cancel), Ui.lp(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+        root.addView(ui.pair(save, cancel), Ui.lp(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
         setContentView(root);
         fill();
     }
@@ -147,17 +152,16 @@ public final class EditActivity extends Activity {
                 fill();
             }
         });
-        Dialogs.row(ui, list, "נודניק", Prefs.SNOOZE_NAMES[Prefs.indexOf(Prefs.SNOOZES, a.snooze, 0)].replace("בלי נודניק", "בלי"),
-                new View.OnClickListener() {
-                    @Override public void onClick(View v) {
-                        ui.choose("נודניק", Prefs.SNOOZE_NAMES, Prefs.indexOf(Prefs.SNOOZES, a.snooze, -1), new Ui.OnChoose() {
-                            @Override public void onChoose(int i) {
-                                a.snooze = Prefs.SNOOZES[i];
-                                fill();
-                            }
-                        });
+        Dialogs.row(ui, list, "נודניק", a.snooze > 0 ? Prefs.snoozeName(a.snooze) : "בלי", new View.OnClickListener() {
+            @Override public void onClick(View v) {
+                Dialogs.snooze(ui, EditActivity.this, a.snooze, new Dialogs.OnMinutes() {
+                    @Override public void onMinutes(int m) {
+                        a.snooze = m;
+                        fill();
                     }
                 });
+            }
+        });
         Dialogs.row(ui, list, "השתקה אוטומטית", Prefs.SILENCE_NAMES[Prefs.indexOf(Prefs.SILENCES, a.silence, 3)],
                 new View.OnClickListener() {
                     @Override public void onClick(View v) {
@@ -200,6 +204,14 @@ public final class EditActivity extends Activity {
                 @Override public void onClick(View v) { delete(); }
             });
         }
+        // ירידה מהשורה האחרונה מגיעה ל"שמירה" ולא ל"ביטול" שמתחתיה
+        View last = list.getChildAt(list.getChildCount() - 1);
+        if (last != null) last.setNextFocusDownId(save.getId());
+        if (focusSave) {
+            focusSave = false;
+            save.requestFocus();
+            return;
+        }
         View target = list.getChildAt(Math.min(focusIndex, list.getChildCount() - 1));
         if (target != null) target.requestFocus();
     }
@@ -213,23 +225,30 @@ public final class EditActivity extends Activity {
     // ---------- בחירות ----------
 
     private void chooseTime() {
+        // שעון קיים נשאר מהסוג שלו (שעה קבועה או לפי זמני היום). השאלה איזה סוג - רק בשעון חדש
+        if (!isNew) {
+            if (a.zman >= 0) chooseZman();
+            else chooseHour();
+            return;
+        }
         ui.choose("שעה", new String[]{"שעה קבועה", "לפי זמני היום (נץ, שקיעה...)"}, a.zman >= 0 ? 1 : 0, new Ui.OnChoose() {
             @Override public void onChoose(int i) {
-                if (i == 0) {
-                    Dialogs.time(ui, EditActivity.this, "שעה", a.hour * 60 + a.minute, new Dialogs.OnTime() {
-                        @Override public void onTime(int m) {
-                            a.zman = -1;
-                            a.offset = 0;
-                            a.hour = m / 60;
-                            a.minute = m % 60;
-                            fill();
-                        }
-                    }, null, null);
-                } else {
-                    chooseZman();
-                }
+                if (i == 0) chooseHour();
+                else chooseZman();
             }
         });
+    }
+
+    private void chooseHour() {
+        Dialogs.time(ui, this, "שעה", a.hour * 60 + a.minute, new Dialogs.OnTime() {
+            @Override public void onTime(int m) {
+                a.zman = -1;
+                a.offset = 0;
+                a.hour = m / 60;
+                a.minute = m % 60;
+                fill();
+            }
+        }, null, null);
     }
 
     private static final int[] OFFSETS = {-120, -90, -60, -45, -30, -20, -15, -10, -5, 0, 5, 10, 15, 20, 30, 45, 60};
@@ -403,6 +422,8 @@ public final class EditActivity extends Activity {
             long e = Clock.event(s);
             Toast.makeText(this, e > 0 ? "השעון יצלצל " + Schedule.until(e, System.currentTimeMillis())
                     : "שים לב: אין יום שבו השעון יצלצל", Toast.LENGTH_LONG).show();
+        } else if (s != null) {
+            Toast.makeText(this, "השעון נשמר (כבוי)", Toast.LENGTH_SHORT).show();
         }
         finish();
     }
@@ -448,6 +469,7 @@ public final class EditActivity extends Activity {
                 java.util.List<Integer> ids = new java.util.ArrayList<>();
                 ids.add(a.id);
                 Clock.delete(EditActivity.this, ids);
+                Toast.makeText(EditActivity.this, "השעון נמחק", Toast.LENGTH_SHORT).show();
                 finish();
             }
         }, null);
@@ -462,13 +484,24 @@ public final class EditActivity extends Activity {
             save();
             return true;
         }
+        // ימינה/שמאלה בשורות ההגדרות = קפיצה ישר ל"שמירה"
+        if (code == KeyEvent.KEYCODE_DPAD_LEFT || code == KeyEvent.KEYCODE_DPAD_RIGHT) {
+            View f = getCurrentFocus();
+            if (f != null && f.getParent() == list) {
+                save.requestFocus();
+                return true;
+            }
+        }
         if (code == KeyEvent.KEYCODE_BACK && changed()) {
-            ui.confirm(isNew ? "ליצור את השעון?" : "לשמור את השינויים?", isNew ? "השעון עוד לא נשמר." : "יש שינויים שלא נשמרו.",
+            android.app.Dialog d = ui.confirm(isNew ? "ליצור את השעון?" : "לשמור את השינויים?",
+                    isNew ? "השעון עוד לא נשמר." : "יש שינויים שלא נשמרו.",
                     "שמירה", "בלי לשמור", new Runnable() {
                         @Override public void run() { save(); }
                     }, new Runnable() {
                         @Override public void run() { finish(); }
                     });
+            // חזור על השאלה עצמה = חזרה לעריכה (ולא "בלי לשמור", שמאבד את השינויים)
+            d.setOnCancelListener(null);
             return true;
         }
         return super.onKeyDown(code, e);

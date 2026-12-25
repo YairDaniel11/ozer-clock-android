@@ -225,8 +225,12 @@ final class Ui {
         pressed.setStroke(dp(1), outline);
         GradientDrawable focused = shape(primaryContainer, 12);
         focused.setStroke(dp(3), ring);
+        // נבחר (למשל הלשונית הפעילה) - רקע מודגש בלי טבעת המיקוד, כדי שיהיה ברור גם בלי מיקוד
+        GradientDrawable selected = shape(primaryContainer, 12);
+        selected.setStroke(dp(1), outline);
         s.addState(new int[]{android.R.attr.state_pressed}, pressed);
         s.addState(new int[]{android.R.attr.state_focused}, focused);
+        s.addState(new int[]{android.R.attr.state_selected}, selected);
         s.addState(new int[]{}, normal);
         b.setBackgroundDrawable(s);
         b.setMinHeight(dp(40));
@@ -264,21 +268,41 @@ final class Ui {
     }
 
     /**
-     * שורת כפתורים לחלון: כל הכפתורים באותו רוחב ומתחלקים על כל הרוחב. הסדר משמאל לימין (פריסה קבועה,
-     * בלי קשר לכיוון הטקסט): אישור/שמירה משמאל, כפתור נוסף באמצע, ביטול מימין.
+     * שורות כפתורים (כלל קבוע מהמשתמש, בכל המסכים): הכפתורים מתחלקים שווה בשווה על כל רוחב החלון;
+     * אישור/המשך/שמירה תמיד משמאל, ביטול/חזרה תמיד מימין.
      */
-    LinearLayout bar(TextView... leftToRight) {
+    LinearLayout pair(TextView ok, TextView cancel) {
+        return buttons(ok, cancel);
+    }
+
+    /** שלושה כפתורים: אישור משמאל, פעולה נוספת באמצע, ביטול מימין - שליש כל אחד. */
+    LinearLayout trio(TextView ok, TextView middle, TextView cancel) {
+        return buttons(ok, middle, cancel);
+    }
+
+    /** כפתור יחיד (סגירה/ביטול/חזרה) - על כל רוחב החלון. */
+    LinearLayout single(TextView b) {
+        return buttons(b);
+    }
+
+    /**
+     * משמאל לימין, כל כפתור באותו רוחב ובאותם שוליים. השורה LTR קבועה (בלי קשר לכיוון הטקסט), ולכן
+     * הכפתור שנוסף ראשון מופיע משמאל - גם מתחת ל-API 17, שבו אין setLayoutDirection והשורה ממילא LTR.
+     * (שונה מהלוח, ששם השורה RTL והסדר הפוך.)
+     */
+    private LinearLayout buttons(TextView... leftToRight) {
         LinearLayout b = row();
         if (Build.VERSION.SDK_INT >= 17) b.setLayoutDirection(View.LAYOUT_DIRECTION_LTR);
-        b.setPadding(dp(16), dp(4), dp(16), dp(4));
-        for (int i = 0; i < leftToRight.length; i++) {
+        b.setPadding(dp(12), dp(4), dp(12), dp(4));
+        for (TextView t : leftToRight) {
             LinearLayout.LayoutParams p = lp(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
-            p.setMargins(i == 0 ? 0 : dp(4), 0, i == leftToRight.length - 1 ? 0 : dp(4), 0);
-            leftToRight[i].setPadding(dp(6), dp(8), dp(6), dp(8));
+            p.setMargins(dp(4), 0, dp(4), 0);
+            t.setGravity(Gravity.CENTER);
+            t.setPadding(dp(6), dp(8), dp(6), dp(8));
             // כיתוב ארוך יורד לשורה שנייה במקום להיחתך
-            leftToRight[i].setSingleLine(false);
-            leftToRight[i].setMaxLines(2);
-            b.addView(leftToRight[i], p);
+            t.setSingleLine(false);
+            t.setMaxLines(2);
+            b.addView(t, p);
         }
         return b;
     }
@@ -410,7 +434,7 @@ final class Ui {
         ok.setOnClickListener(new View.OnClickListener() {
             @Override public void onClick(View v) { d.dismiss(); }
         });
-        inner.addView(bar(ok));
+        inner.addView(single(ok));
         d.show();
         if (fromTop) {
             sv.requestFocus();
@@ -451,7 +475,7 @@ final class Ui {
                 if (onNo != null) onNo.run();
             }
         });
-        inner.addView(bar(ok, later));
+        inner.addView(pair(ok, later));
         d.show();
         ok.requestFocus();
         return d;
@@ -482,7 +506,7 @@ final class Ui {
             p.dialog.setOnCancelListener(new android.content.DialogInterface.OnCancelListener() {
                 @Override public void onCancel(android.content.DialogInterface di) { onCancel.run(); }
             });
-            inner.addView(bar(stop));
+            inner.addView(single(stop));
         }
         p.dialog.show();
         return p;
@@ -526,9 +550,9 @@ final class Ui {
                     alt.run();
                 }
             });
-            inner.addView(bar(ok, other, cancel));
+            inner.addView(trio(ok, other, cancel));
         } else {
-            inner.addView(bar(ok, cancel));
+            inner.addView(pair(ok, cancel));
         }
         d.show();
         e.requestFocus();
@@ -605,7 +629,7 @@ final class Ui {
         ok.setOnClickListener(new View.OnClickListener() {
             @Override public void onClick(View v) { d.dismiss(); }
         });
-        inner.addView(bar(ok));
+        inner.addView(single(ok));
         d.show();
         // מיקוד ראשון למעלה (ולא בכפתור הסגירה שבסוף), כדי שהחלון לא ייפתח גלול לסוף
         View first = firstFocusable(inner);

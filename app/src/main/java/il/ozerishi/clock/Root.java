@@ -133,7 +133,7 @@ final class Root {
                         + "mkdir -p " + dst + "/$sub; "
                         + "for f in /data/data/" + pkg + "/$sub/*; do "
                         + "[ -f \"$f\" ] && cat \"$f\" > " + dst + "/$sub/$(basename \"$f\"); done; done; "
-                        + "chmod -R 777 " + dst + "; echo done";
+                        + PrivateCopy.shell(dst, c.getApplicationInfo().uid) + "; echo done";
                 Result r = su(cmd, 60000);
                 boolean ok = r.out.contains("done");
                 Files.log("גיבוי " + pkg + " -> " + dest + ": " + (ok ? "הצליח" : r.out));

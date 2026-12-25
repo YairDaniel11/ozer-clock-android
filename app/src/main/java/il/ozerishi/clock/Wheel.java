@@ -64,6 +64,13 @@ final class Wheel extends View {
         setFocusable(true);
         setFocusableInTouchMode(true);
         setClickable(true);
+        setContentDescription(String.valueOf(this.value));
+    }
+
+    /** הערך השתנה: ציור מחדש, ותיאור מעודכן לקורא המסך (TalkBack). */
+    private void changed() {
+        setContentDescription(String.valueOf(value));
+        invalidate();
     }
 
     int getValue() {
@@ -72,7 +79,7 @@ final class Wheel extends View {
 
     void setValue(int v) {
         value = Math.max(min, Math.min(max, v));
-        invalidate();
+        changed();
     }
 
     private int wrap(int v) {
@@ -82,7 +89,7 @@ final class Wheel extends View {
 
     private void step(int dir) {
         value = wrap(value + dir);
-        invalidate();
+        changed();
     }
 
     @Override protected void onMeasure(int w, int h) {
@@ -149,7 +156,7 @@ final class Wheel extends View {
         if (drag > rowH / 2f) value = wrap(value + 1);
         else if (drag < -rowH / 2f) value = wrap(value - 1);
         drag = 0;
-        invalidate();
+        changed();
     }
 
     @Override public boolean onTouchEvent(MotionEvent e) {

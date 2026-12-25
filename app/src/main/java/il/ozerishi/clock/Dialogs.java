@@ -113,7 +113,7 @@ final class Dialogs {
         ScrollView sv = new ScrollView(ctx);
         sv.addView(inner);
         holder[0] = base(ui, ctx, title, sv);
-        inner.addView(ui.bar(ok, ui.cancelButton(holder[0], null)));
+        inner.addView(ui.pair(ok, ui.cancelButton(holder[0], null)));
         holder[0].show();
         if (first != null) first.requestFocus();
         return holder[0];
@@ -132,7 +132,7 @@ final class Dialogs {
         int s0 = lastSeconds > 0 ? lastSeconds : 10 * 60;
         final Wheel hp = new Wheel(ctx, ui, 0, 23, Math.min(23, s0 / 3600));
         final Wheel mp = new Wheel(ctx, ui, 0, 59, (s0 % 3600) / 60);
-        TextView l1 = ui.text("משך (שעות : דקות)", 13, ui.onSurfaceVariant, false);
+        TextView l1 = ui.text("משך", 13, ui.onSurfaceVariant, false);
         l1.setPadding(ui.dp(16), 0, ui.dp(16), 0);
         inner.addView(l1);
         inner.addView(wheelsRow(ui, ctx, hp, mp), Ui.lp(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
@@ -185,8 +185,9 @@ final class Dialogs {
         sv.addView(inner);
         holder[0] = base(ui, ctx, "טיימר חדש", sv);
         TextView cancel = ui.cancelButton(holder[0], null);
-        inner.addView(ui.bar(ok, cancel));
-        wire(hp, mp, ok, cancel);
+        inner.addView(ui.pair(ok, cancel));
+        // חץ בקצה הגלגלים - לשדה השם (ומשם למטה לכפתורים המהירים ולהפעלה)
+        wire(hp, mp, ok, cancel, label);
         holder[0].show();
         mp.requestFocus();
         return holder[0];
@@ -214,7 +215,7 @@ final class Dialogs {
 
     /**
      * בחירת שעה: שני גלגלים (שעות ודקות) - גוללים במגע, או חצים למעלה/למטה במקשים, או מקלידים ספרות.
-     * אישור = Enter, חץ שמאלה/ימינה בקצה = לכפתורים. altLabel/alt - כפתור נוסף (למשל "לפי זמני היום").
+     * אישור = Enter, חץ שמאלה/ימינה מעבר לקצה = לכפתור הנוסף או לכפתורים. altLabel/alt - כפתור נוסף (למשל "לפי זמני היום").
      */
     static Dialog time(final Ui ui, Context ctx, String title, int minutes, final OnTime cb, String altLabel, final Runnable alt) {
         LinearLayout inner = ui.column();
@@ -232,6 +233,7 @@ final class Dialogs {
         });
         holder[0] = base(ui, ctx, title, inner);
         TextView cancel = ui.cancelButton(holder[0], null);
+        View side = null;
         if (altLabel != null) {
             // כפתור רחב משלו (בשורה נפרדת) כדי שהכיתוב לא ייחתך
             TextView other = ui.tonal(altLabel);
@@ -241,36 +243,99 @@ final class Dialogs {
                     alt.run();
                 }
             });
-            LinearLayout.LayoutParams lp = Ui.lp(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-            lp.setMargins(ui.dp(16), ui.dp(4), ui.dp(16), ui.dp(4));
-            inner.addView(other, lp);
+            inner.addView(ui.single(other));
+            side = other;
         }
-        inner.addView(ui.bar(ok, cancel));
-        wire(hp, mp, ok, cancel);
+        inner.addView(ui.pair(ok, cancel));
+        wire(hp, mp, ok, cancel, side);
         holder[0].show();
         hp.requestFocus();
         return holder[0];
     }
 
-    /** שורת "שעות : דקות" (שעות משמאל, בלי קשר לכיוון הטקסט). */
+    interface OnMinutes {
+        void onMinutes(int minutes);
+    }
+
+    /** בחירת נודניק: הזמנים המוכנים, ובסוף מספר אחר של דקות. current = הערך הנוכחי (0 = בלי). */
+    static void snooze(final Ui ui, final Context ctx, final int current, final OnMinutes cb) {
+        final int n = Prefs.SNOOZES.length;
+        String[] names = java.util.Arrays.copyOf(Prefs.SNOOZE_NAMES, n + 1);
+        int sel = Prefs.indexOf(Prefs.SNOOZES, current, n);
+        names[n] = sel == n ? "זמן אחר (" + Prefs.snoozeName(current) + ")..." : "זמן אחר...";
+        ui.choose("נודניק", names, sel, new Ui.OnChoose() {
+            @Override public void onChoose(int i) {
+                if (i < n) cb.onMinutes(Prefs.SNOOZES[i]);
+                else minutes(ui, ctx, "נודניק - כמה דקות?", current > 0 ? current : 10, Prefs.SNOOZE_MIN, Prefs.SNOOZE_MAX, cb);
+            }
+        });
+    }
+
+    /** בחירת מספר דקות בגלגל אחד: גוללים, חצים למעלה/למטה, או מקלידים ספרות. */
+    static Dialog minutes(final Ui ui, Context ctx, String title, int value, int min, int max, final OnMinutes cb) {
+        LinearLayout inner = ui.column();
+        final Wheel w = new Wheel(ctx, ui, min, max, value);
+        LinearLayout row = ui.row();
+        row.setGravity(Gravity.CENTER);
+        row.addView(captioned(ui, w, "דקות"));
+        inner.addView(row, Ui.lp(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+        final Dialog d = base(ui, ctx, title, inner);
+        final TextView ok = ui.filled("אישור");
+        ok.setOnClickListener(new View.OnClickListener() {
+            @Override public void onClick(View v) {
+                d.dismiss();
+                cb.onMinutes(w.getValue());
+            }
+        });
+        TextView cancel = ui.cancelButton(d, null);
+        inner.addView(ui.pair(ok, cancel));
+        w.leftTarget = ok;
+        w.rightTarget = cancel;
+        w.onFilled = new Runnable() {
+            @Override public void run() { ok.requestFocus(); }
+        };
+        w.onEnter = new Runnable() {
+            @Override public void run() { ok.performClick(); }
+        };
+        d.show();
+        w.requestFocus();
+        return d;
+    }
+
+    /** שורת "שעות : דקות" (שעות משמאל, דקות מימין, בלי קשר לכיוון הטקסט), עם כיתוב מתחת לכל גלגל. */
     private static LinearLayout wheelsRow(Ui ui, Context ctx, Wheel hp, Wheel mp) {
         LinearLayout wheels = ui.row();
         wheels.setGravity(Gravity.CENTER);
         if (Build.VERSION.SDK_INT >= 17) wheels.setLayoutDirection(View.LAYOUT_DIRECTION_LTR);
         TextView colon = ui.text(":", 32, ui.onSurface, true);
         colon.setPadding(ui.dp(8), 0, ui.dp(8), 0);
-        wheels.addView(hp);
+        wheels.addView(captioned(ui, hp, "שעות"));
         wheels.addView(colon);
-        wheels.addView(mp);
+        wheels.addView(captioned(ui, mp, "דקות"));
         return wheels;
     }
 
-    /** חיווט המקשים: שמאלה מהשעות -> אישור, ימינה מהדקות -> ביטול, Enter -> אישור, מילוי ספרות -> הבא. */
-    private static void wire(final Wheel hp, final Wheel mp, final TextView ok, TextView cancel) {
-        hp.leftTarget = ok;
+    /** גלגל עם כיתוב קטן מתחתיו ("שעות" / "דקות"), כדי שיהיה ברור איזה גלגל הוא מה. */
+    private static View captioned(Ui ui, Wheel w, String caption) {
+        LinearLayout c = ui.column();
+        c.setGravity(Gravity.CENTER_HORIZONTAL);
+        c.addView(w);
+        TextView t = ui.text(caption, 12, ui.onSurfaceVariant, false);
+        t.setGravity(Gravity.CENTER);
+        c.addView(t, Ui.lp(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+        return c;
+    }
+
+    /**
+     * חיווט המקשים: למעלה/למטה - שינוי הערך; ימינה/שמאלה - בין השעות לדקות, ועוד לחיצה מעבר לקצה -
+     * לפקד הסמוך (side: שדה השם בטיימר, או הכפתור הנוסף), ואם אין - לאישור (משמאל) או לביטול (מימין).
+     * Enter -> אישור, מילוי ספרות -> הבא.
+     */
+    private static void wire(final Wheel hp, final Wheel mp, final TextView ok, TextView cancel, View side) {
+        hp.leftTarget = side != null ? side : ok;
         hp.rightTarget = mp;
         mp.leftTarget = hp;
-        mp.rightTarget = cancel;
+        mp.rightTarget = side != null ? side : cancel;
         hp.onFilled = new Runnable() {
             @Override public void run() { mp.requestFocus(); }
         };

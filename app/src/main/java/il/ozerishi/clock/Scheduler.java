@@ -16,7 +16,10 @@ import java.util.TimeZone;
  * ביטול חלקי של התזמון), ואחרי כל שינוי פשוט מחשבים מחדש.
  *
  * 4.4: setExact. 5+: setAlarmClock (לא נדחה ב-Doze, ומוצג במערכת כ"השעון הבא").
+ * טיימרים מתוזמנים בנפרד (PendingIntent משלהם) ב-setExactAndAllowWhileIdle, כדי שהמערכת לא תציג סוף
+ * טיימר כ"השעון המעורר הבא" (במסך הנעילה, בשורת המצב ובאפליקציות שקוראות getNextAlarmClock).
  * 12+: נדרשת הרשאת שעון מדויק (USE_EXACT_ALARM מ-13, SCHEDULE_EXACT_ALARM ב-12); בלעדיה - setAndAllowWhileIdle.
+ * טלפון כבוי: אם המכשיר תומך בהתראה שמדליקה אותו (powerOffAlarm), גם היא מתוזמנת לשעון הקרוב.
  * התראה נפרדת (UPCOMING) לפני השעון ("השעון יצלצל בעוד שעה"), אם הוגדרה.
  */
 final class Scheduler {
@@ -34,6 +37,21 @@ final class Scheduler {
     private static PendingIntent fireIntent(Context c) {
         Intent i = new Intent(c, AlarmReceiver.class).setAction(ACTION_FIRE);
         return PendingIntent.getBroadcast(c, 1, i, piFlags());
+    }
+
+    /** סוף טיימר: אותה פעולה (Clock.fire אוסף את כל מה שהגיע זמנו), request code נפרד. */
+    private static PendingIntent timerIntent(Context c) {
+        Intent i = new Intent(c, AlarmReceiver.class).setAction(ACTION_FIRE);
+        return PendingIntent.getBroadcast(c, 4, i, piFlags());
+    }
+
+    /** סוף הטיימר הקרוב שרץ, או 0 אם אין. */
+    static long nextTimerEnd(List<Timer> timers) {
+        long first = 0;
+        for (Timer t : timers) {
+            if (t.state == Timer.RUNNING && (first == 0 || t.endAt < first)) first = t.endAt;
+        }
+        return first;
     }
 
     private static PendingIntent upcomingIntent(Context c, int id) {
@@ -57,7 +75,7 @@ final class Scheduler {
         final long now = System.currentTimeMillis();
         final TimeZone tz = TimeZone.getDefault();
         final Zmanim.City city = Clock.city(c);
-        // {האירוע הקרוב, השעון הקרוב (בלי נודניק), המזהה שלו}
+        // {אירוע השעונים הקרוב (כולל נודניק), השעון הקרוב (בלי נודניק), המזהה שלו, סוף הטיימר הקרוב}
         long[] ev = Store.get(c).edit(new Store.Edit<long[]>() {
             @Override public long[] apply(List<Alarm> alarms, List<Timer> timers) {
                 long first = 0, firstAlarm = 0, firstId = 0;
@@ -83,10 +101,7 @@ final class Scheduler {
                     long e = Clock.event(a);
                     if (e > 0 && (first == 0 || e < first)) first = e;
                 }
-                for (Timer t : timers) {
-                    if (t.state == Timer.RUNNING && (first == 0 || t.endAt < first)) first = t.endAt;
-                }
-                return new long[]{first, firstAlarm, firstId};
+                return new long[]{first, firstAlarm, firstId, nextTimerEnd(timers)};
             }
         });
         AlarmManager am = (AlarmManager) c.getSystemService(Context.ALARM_SERVICE);
@@ -96,6 +111,13 @@ final class Scheduler {
         } else {
             setExact(c, am, Math.max(ev[0], now + 500), fire, true);
         }
+        PendingIntent timer = timerIntent(c);
+        if (ev[3] == 0) {
+            am.cancel(timer);
+        } else {
+            setExact(c, am, Math.max(ev[3], now + 500), timer, false);
+        }
+        powerOffAlarm(c, am, ev[1] > now ? ev[1] : 0);
         // התראה לפני השעון
         int before = Prefs.UPCOMING[Json.clamp(Prefs.upcoming(c), 0, Prefs.UPCOMING.length - 1)];
         PendingIntent up = upcomingIntent(c, (int) ev[2]);
@@ -114,6 +136,52 @@ final class Scheduler {
         }
         Notifier.timers(c);
         legacyNextAlarm(c, ev[1]);
+    }
+
+    /**
+     * שעון כשהטלפון כבוי: אנדרואיד הרגיל לא מעיר טלפון כבוי. בחלק מהמכשירים (שבבי Spreadtrum, MediaTek,
+     * Qualcomm) יש סוג התראה מוסתר שמדליק את המכשיר לפני השעון. מחפשים אותו בהשתקפות לפי השם, ואם
+     * הוא קיים - מתזמנים בו גם את השעון הקרוב (PendingIntent נפרד). אם לא - אין מה לעשות, והשעון
+     * יצלצל רק אם הטלפון יודלק עד רבע שעה אחרי הזמן (אחרת "פוספס").
+     */
+    private static void powerOffAlarm(Context c, AlarmManager am, long at) {
+        Integer type = powerOffType();
+        if (type == null) return;
+        PendingIntent pi = PendingIntent.getBroadcast(c, 5,
+                new Intent(c, AlarmReceiver.class).setAction(ACTION_FIRE), piFlags());
+        try {
+            if (at <= 0) {
+                am.cancel(pi);
+            } else if (Build.VERSION.SDK_INT >= 19) {
+                am.setExact(type, at, pi);
+            } else {
+                am.set(type, at, pi);
+            }
+        } catch (Throwable t) {
+            Files.log("שעון בטלפון כבוי: " + t);
+        }
+    }
+
+    private static Integer powerType;
+    private static boolean powerTypeChecked;
+
+    /** סוג ההתראה שמדליק טלפון כבוי, אם המערכת מגדירה כזה (שמות שונים אצל יצרני שבבים שונים). */
+    static synchronized Integer powerOffType() {
+        if (powerTypeChecked) return powerType;
+        powerTypeChecked = true;
+        for (String name : new String[]{"POWER_OFF_WAKEUP", "RTC_POWEROFF_WAKEUP", "POWER_OFF_ALARM", "RTC_POWEROFF"}) {
+            try {
+                java.lang.reflect.Field f = AlarmManager.class.getDeclaredField(name);
+                if (f.getType() == int.class && java.lang.reflect.Modifier.isStatic(f.getModifiers())) {
+                    f.setAccessible(true);
+                    powerType = f.getInt(null);
+                    Files.log("סוג התראה לטלפון כבוי: " + name + "=" + powerType);
+                    return powerType;
+                }
+            } catch (Throwable ignored) {
+            }
+        }
+        return null;
     }
 
     private static void setExact(Context c, AlarmManager am, long at, PendingIntent pi, boolean clock) {

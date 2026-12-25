@@ -1,0 +1,11 @@
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="48dp" android:height="48dp" android:viewportWidth="108" android:viewportHeight="108">
+    <!-- אותם גוונים כמו האייקון של "עוזר אישי": רקע חום #9A4A16, שמנת #FBEBDD, כתום #EF9F27 -->
+    <path android:fillColor="#9A4A16" android:pathData="M24,4h60a20,20 0,0 1,20 20v60a20,20 0,0 1,-20 20h-60a20,20 0,0 1,-20 -20v-60a20,20 0,0 1,20 -20z"/>
+    <group android:scaleX="0.986" android:scaleY="0.986" android:pivotX="54" android:pivotY="54">
+        <path android:fillColor="#EF9F27" android:pathData="M23,26a7,7 0,1 0,14 0a7,7 0,1 0,-14 0zM71,26a7,7 0,1 0,14 0a7,7 0,1 0,-14 0z"/>
+        <path android:fillColor="#FBEBDD" android:strokeColor="#EF9F27" android:strokeWidth="5" android:pathData="M23.5,56a30.5,30.5 0,1 0,61 0a30.5,30.5 0,1 0,-61 0z"/>
+        <path android:strokeColor="#9A4A16" android:strokeWidth="5" android:strokeLineCap="round" android:pathData="M54,56L54,38M54,56L68,64"/>
+        <path android:fillColor="#EF9F27" android:pathData="M50.5,56a3.5,3.5 0,1 0,7 0a3.5,3.5 0,1 0,-7 0z"/>
+    </group>
+</vector>

@@ -8,7 +8,9 @@ import android.os.Handler;
 import android.os.Looper;
 import android.util.TypedValue;
 import android.view.Gravity;
+import android.view.KeyCharacterMap;
 import android.view.KeyEvent;
+import android.view.MotionEvent;
 import android.view.View;
 import android.view.ViewGroup;
 import android.view.WindowManager;
@@ -19,14 +21,18 @@ import java.util.Calendar;
 
 /**
  * מסך הצלצול: עולה גם על מסך נעול ומדליק את המסך. שעה גדולה, תווית, תאריך עברי, ושני כפתורים.
- * מקשים: ✱, ספרות ומקשי עוצמה = נודניק (בטיימר: עוד דקה); # = כיבוי; אישור = הכפתור הממוקד.
- * חזור לא מכבה (כדי שלא יכבו בטעות מתוך שינה) - רק ממזער; הצלצול ממשיך עם ההתראה.
+ * מקשים: ✱, ספרות ומקשי עוצמה = נודניק (בטיימר: עוד דקה); # ומקש ימני עליון (חזור) = כיבוי, כמו בשעון
+ * המקורי של ה-Qin; אישור = הכפתור הממוקד. המיקוד ההתחלתי על כיבוי או על נודניק, לפי ההגדרה (Prefs.ringKey).
  */
 public final class RingActivity extends Activity implements RingService.Listener {
 
     private Ui ui;
     private TextView clock, title, sub, date;
-    private TextView snoozeBtn, dismissBtn;
+    private TextView snoozeBtn, dismissBtn, keys;
+    /** הצלצול שכבר מוצג - כדי לא להחזיר את המיקוד לברירת המחדל אחרי שהמשתמש עבר לכפתור אחר. */
+    private RingService.Item shown;
+    /** יש בטלפון מקש אישור. */
+    private boolean okKey;
     private final Handler main = new Handler(Looper.getMainLooper());
     private final Runnable tick = new Runnable() {
         @Override public void run() {
@@ -58,7 +64,6 @@ public final class RingActivity extends Activity implements RingService.Listener
         LinearLayout root = ui.column();
         root.setGravity(Gravity.CENTER_HORIZONTAL);
         root.setPadding(ui.dp(20), ui.dp(24), ui.dp(20), ui.dp(16));
-        if (Build.VERSION.SDK_INT >= 35) root.setFitsSystemWindows(true);
 
         clock = ui.text("", 64, ui.onSurface, true);
         clock.setGravity(Gravity.CENTER);
@@ -97,13 +102,50 @@ public final class RingActivity extends Activity implements RingService.Listener
         });
         root.addView(dismissBtn, Ui.lp(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
 
-        TextView keys = ui.text("✱ / ספרה / עוצמה = נודניק   ·   # = כיבוי", 13, ui.onSurfaceVariant, false);
+        keys = ui.text("✱ / ספרה / עוצמה = נודניק   ·   # / ימני = כיבוי", 13, ui.onSurfaceVariant, false);
         keys.setGravity(Gravity.CENTER);
         keys.setPadding(0, ui.dp(12), 0, 0);
         root.addView(keys, Ui.lp(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
 
-        setContentView(root);
-        snoozeBtn.requestFocus();
+        // במסך קטן או בטקסט גדול - גלילה, כדי שהכפתורים לא ייחתכו
+        android.widget.ScrollView sv = new android.widget.ScrollView(this);
+        sv.setFillViewport(true);
+        if (Build.VERSION.SDK_INT >= 35) sv.setFitsSystemWindows(true);
+        sv.addView(root);
+        setContentView(sv);
+        okKey = KeyCharacterMap.deviceHasKey(KeyEvent.KEYCODE_DPAD_CENTER) || KeyCharacterMap.deviceHasKey(KeyEvent.KEYCODE_ENTER);
+    }
+
+    /** מסמן את כפתור ברירת המחדל: צבע מלא, ואליו נכנס המיקוד. */
+    private void setDefault(TextView def, TextView other) {
+        paint(def, ui.filled(""));
+        paint(other, ui.tonal(""));
+        focusInTouchMode(other, false);
+        // בטלפון עם מקשים וגם מסך מגע: אחרי נגיעה במסך אין מיקוד, והלחיצה הראשונה על אישור רק מחזירה אותו
+        // (לכפתור העליון). כאן המיקוד נשאר על ברירת המחדל גם אז, והלחיצה הראשונה כבר פועלת.
+        focusInTouchMode(def, okKey);
+        def.requestFocus();
+    }
+
+    private static void paint(TextView b, TextView like) {
+        b.setBackgroundDrawable(like.getBackground());
+        b.setTextColor(like.getTextColors());
+    }
+
+    private static void focusInTouchMode(TextView b, boolean on) {
+        if (!on) {
+            b.setFocusableInTouchMode(false);
+            b.setOnTouchListener(null);
+            return;
+        }
+        b.setFocusableInTouchMode(true);
+        // בלי זה נגיעה בכפתור שאינו ממוקד רק ממקדת אותו, וצריך לגעת פעמיים
+        b.setOnTouchListener(new View.OnTouchListener() {
+            @Override public boolean onTouch(View v, MotionEvent e) {
+                if (e.getAction() == MotionEvent.ACTION_DOWN) v.requestFocus();
+                return false;
+            }
+        });
     }
 
     @Override protected void onResume() {
@@ -131,14 +173,29 @@ public final class RingActivity extends Activity implements RingService.Listener
         }
         title.setText(it.title);
         sub.setText(it.text);
+        boolean canSnooze = it.timer || it.snooze > 0;
         if (it.timer) {
             snoozeBtn.setText("עוד דקה");
             dismissBtn.setText("עצירה");
+            keys.setText("✱ / ספרה / עוצמה = עוד דקה   ·   # / ימני = עצירה");
         } else {
-            snoozeBtn.setText(it.snooze > 0 ? "נודניק " + it.snooze + " דקות" : "אין נודניק");
-            snoozeBtn.setEnabled(it.snooze > 0);
+            snoozeBtn.setText(it.snooze > 0 ? "נודניק " + Prefs.snoozeName(it.snooze) : "אין נודניק");
             dismissBtn.setText("כיבוי");
+            keys.setText(it.snooze > 0 ? "✱ / ספרה / עוצמה = נודניק   ·   # / ימני = כיבוי" : "# / ימני = כיבוי");
         }
+        // גם כשבא בתור טיימר אחרי שעון בלי נודניק - הכפתור חוזר לפעול
+        snoozeBtn.setEnabled(canSnooze);
+        snoozeBtn.setFocusable(canSnooze);
+        // אותו צלצול: המיקוד נשאר איפה שהמשתמש שם אותו. צלצול חדש: על ברירת המחדל שבהגדרות, אלא אם
+        // ברירת המחדל היא כיבוי והמשתמש עבר בעצמו לנודניק (כמה שעונים בתור)
+        boolean onSnooze = Ring.startOnSnooze(Prefs.ringKey(this), it.timer, it.snooze);
+        boolean keep = it == shown ? snoozeBtn.isFocused() || dismissBtn.isFocused()
+                : Prefs.ringKey(this) == Ring.KEY_DISMISS && canSnooze && snoozeBtn.isFocused();
+        TextView focused = snoozeBtn.isFocused() ? snoozeBtn : dismissBtn;
+        if (it != shown) setDefault(onSnooze ? snoozeBtn : dismissBtn, onSnooze ? dismissBtn : snoozeBtn);
+        shown = it;
+        if (keep) focused.requestFocus();
+        else (onSnooze ? snoozeBtn : dismissBtn).requestFocus();
         updateClock();
     }
 
@@ -175,7 +232,8 @@ public final class RingActivity extends Activity implements RingService.Listener
                 dismiss();
                 return true;
             case KeyEvent.KEYCODE_BACK:
-                moveTaskToBack(true);
+                // מקש ימני עליון ב-Qin = חזור: מכבה, כמו בשעון המקורי של שיאומי
+                dismiss();
                 return true;
             default:
                 if (code >= KeyEvent.KEYCODE_0 && code <= KeyEvent.KEYCODE_9) {

@@ -12,13 +12,14 @@ import org.json.JSONObject;
 import java.io.File;
 import java.util.Iterator;
 import java.util.List;
-import java.util.Locale;
 import java.util.Map;
 
 /**
  * גיבוי ושחזור: כל השעונים וההגדרות ל-Ozer/clock-backup.json (בדפוס של Backup בעוזר: כל הגדרה עם הסוג שלה).
  * גיבוי אוטומטי כמה שניות אחרי כל שינוי, ובהתקנה חדשה עם רשימה ריקה - הצעה לשחזר.
  * בשחזור השעונים מקבלים מזהים חדשים, והתזמון מחושב מחדש.
+ * הכותרת, הגיבוי הקודם (clock-backup.prev.json) ודחיית גרסה חדשה - לפי BackupFormat, כמו בשאר האפליקציות.
+ * כשהגיבוי בתיקייה הפרטית (אנדרואיד 10+) נשמר גם עותק ב-Documents/Ozer (SharedBackup), ששורד הסרה.
  */
 final class Backup {
     private Backup() { }
@@ -58,6 +59,21 @@ final class Backup {
         return new File(Files.dataDir(c), FILE);
     }
 
+    static File prevFile(Context c) {
+        return new File(Files.dataDir(c), BackupFormat.prevName(FILE));
+    }
+
+    /** כמה שעונים בקובץ גיבוי, או -1 אם אין/לא קריא. */
+    static int count(File f) {
+        try {
+            if (!f.isFile()) return -1;
+            JSONArray a = parse(Files.readUtf8(f)).optJSONArray("alarms");
+            return a == null ? 0 : a.length();
+        } catch (Throwable t) {
+            return -1;
+        }
+    }
+
     /** גיבוי אוטומטי 5 שניות אחרי השינוי האחרון. */
     static void auto(Context c) {
         if (!Prefs.autoBackup(c)) return;
@@ -73,7 +89,7 @@ final class Backup {
         o.put("format", FORMAT);
         o.put("version", Updater.current(c));
         long now = System.currentTimeMillis();
-        o.put("date", new java.text.SimpleDateFormat("yyyy-MM-dd HH:mm", Locale.ROOT).format(new java.util.Date(now)));
+        o.put("date", BackupFormat.dateText(now));
         o.put("time", now);
         o.put("alarms", Json.alarms(Store.get(c).alarms(), false));
         JSONObject settings = new JSONObject();
@@ -89,8 +105,15 @@ final class Backup {
             settings.put(e.getKey(), x);
         }
         o.put("settings", settings);
+        String text = o.toString(2);
         File f = file(c);
-        Files.writeAtomic(f, o.toString(2));
+        File prev = prevFile(c);
+        if (BackupFormat.rotate(count(f), count(prev))) {
+            prev.delete();
+            f.renameTo(prev);
+        }
+        Files.writeAtomic(f, text);
+        SharedBackup.saveCopy(c, FILE, text);
         return f;
     }
 
@@ -106,12 +129,22 @@ final class Backup {
         }
     }
 
+    /** טקסט קובץ גיבוי -> JSON, אחרי בדיקת הכותרת. IllegalArgumentException עם הודעה בעברית. */
+    static JSONObject parse(String text) throws Exception {
+        JSONObject o;
+        try {
+            o = new JSONObject(text);
+        } catch (org.json.JSONException e) {
+            throw new IllegalArgumentException("זה לא קובץ גיבוי תקין.");
+        }
+        BackupFormat.check(o.opt("app"), o.opt("format"), APP, FORMAT, "השעון", false);
+        return o;
+    }
+
     private static JSONObject read(Context c) throws Exception {
         File f = file(c);
         if (!f.isFile()) return null;
-        JSONObject o = new JSONObject(Files.readUtf8(f));
-        if (!APP.equals(o.optString("app"))) return null;
-        return o;
+        return parse(Files.readUtf8(f));
     }
 
     /**
@@ -119,7 +152,15 @@ final class Backup {
      * withSettings = גם ההגדרות. מחזיר כמה שעונים נוספו, או -1 אם אין גיבוי.
      */
     static int restore(Context c, boolean replace, boolean withSettings) throws Exception {
-        JSONObject o = read(c);
+        return restore(c, read(c), replace, withSettings);
+    }
+
+    /** שחזור מקובץ כלשהו (הגיבוי הקודם, או קובץ שנבחר בבוחר הקבצים). */
+    static int restoreText(Context c, String text, boolean replace, boolean withSettings) throws Exception {
+        return restore(c, parse(text), replace, withSettings);
+    }
+
+    private static int restore(Context c, JSONObject o, boolean replace, boolean withSettings) throws Exception {
         if (o == null) return -1;
         if (withSettings) {
             JSONObject s = o.optJSONObject("settings");

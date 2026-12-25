@@ -22,6 +22,15 @@ final class Ring {
     /** AudioManager.RINGER_MODE_* */
     static final int RINGER_SILENT = 0, RINGER_VIBRATE = 1, RINGER_NORMAL = 2;
 
+    /** הכפתור המסומן בתחילת הצלצול (הגדרה כללית). */
+    static final int KEY_DISMISS = 0, KEY_SNOOZE = 1;
+    static final String[] KEY_NAMES = {"כיבוי", "נודניק"};
+
+    /** האם להתחיל על "נודניק": רק בשעון שיש לו נודניק. בטיימר ובשעון בלי נודניק - תמיד על העצירה/הכיבוי. */
+    static boolean startOnSnooze(int key, boolean timer, int snooze) {
+        return key == KEY_SNOOZE && !timer && snooze > 0;
+    }
+
     /** SOUND | VIBRATE לפי השעון, פרופיל הטלפון וההגדרות הכלליות. */
     static int decide(int alarmMode, boolean alarmVibrate, int ringer, int vibratePref, int silentPref) {
         int normal = SOUND | (alarmVibrate ? VIBRATE : 0);
