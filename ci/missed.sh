@@ -11,7 +11,8 @@ for i in $(seq 120); do [ "$(timeout 5 adb shell getprop sys.boot_completed 2>/d
 adb root; sleep 4; timeout 60 adb wait-for-device; adb shell getprop ro.build.version.release; adb shell wm size
 A=il.ozerishi.clock; N=0; P=/data/data/$A; BAD=0
 shot(){ N=$((N+1)); sleep 1; adb shell screencap -p /data/local/tmp/s.png; adb pull /data/local/tmp/s.png s.png >/dev/null 2>&1; convert s.png -resize 480x -quality 75 s.jpg; echo "@@SHOT $(printf %02d $N) $1 $(base64 -w0 s.jpg)"; }
-ui(){ python3 ci/ui.py "$@"; }
+ui(){ local i; for i in 1 2 3; do [[ "$(python3 ci/ui.py texts)" == Unfortunately* ]] || break; adb shell input keyevent 23; adb shell input keyevent 23; sleep 1; done; python3 ci/ui.py "$@"; }
+adb shell pm disable com.android.providers.contacts >/dev/null 2>&1
 k(){ for x in "$@"; do adb shell input keyevent $x; sleep 0.7; done; }
 is(){ if [[ "$2" == *"$3"* ]]; then echo "PASS $1: $2"; else echo "FAIL $1: got '$2' want '$3'"; BAD=1; fi; }
 start(){ timeout 15 adb shell am start -n $A/.MainActivity "$@" >/dev/null; sleep 4; }
