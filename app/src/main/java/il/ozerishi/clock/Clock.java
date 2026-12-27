@@ -276,7 +276,7 @@ final class Clock {
         Due d = collectDue(c, now);
         for (Alarm a : d.missed) {
             Files.log("שעון " + a.id + " פוספס (" + why + ")");
-            Notifier.missed(c, a, "השעון לא צלצל בזמן (הטלפון היה כבוי, או שהשעה שונתה)");
+            Notifier.missed(c, a, "הטלפון היה כבוי או שהשעה שונתה");
         }
         if (d.ringing()) {
             Files.log("מצלצל (" + why + "): שעונים " + d.alarms + ", טיימרים " + d.timers);

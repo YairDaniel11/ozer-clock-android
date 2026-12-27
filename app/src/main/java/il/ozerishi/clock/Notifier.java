@@ -103,60 +103,42 @@ final class Notifier {
     // ---------- שעון שפוספס ----------
 
     /**
-     * התראה אחת לכל השעונים שפוספסו (ולא אייקון לכל שעון בשורת ההתראות). השורות נשמרות עד שהמשתמש
-     * סוגר את ההתראה או לוחץ עליה, וכל שעון שפוספס נוסף כשורה.
+     * התראה אחת לכל השעונים שפוספסו (ולא אייקון לכל שעון בשורת ההתראות). לחיצה עליה פותחת את הרשימה
+     * המלאה (Missed). נספרים השעונים שנוספו מאז שהמשתמש ראה או סגר את ההתראה.
      */
     static void missed(Context c, Alarm a, String why) {
-        String line = Schedule.hm(a.hour, a.minute) + (a.label.length() > 0 ? " (" + a.label + ")" : "") + " - " + why;
-        android.content.SharedPreferences sp = c.getSharedPreferences("missed", Context.MODE_PRIVATE);
-        java.util.List<String> lines = new java.util.ArrayList<>();
-        String old = sp.getString("lines", "");
-        if (old.length() > 0) lines.addAll(java.util.Arrays.asList(old.split("\n")));
-        lines.add(line);
-        while (lines.size() > MISSED_MAX) lines.remove(0);
-        sp.edit().putString("lines", join(lines)).apply();
+        long at = Missed.due(a, System.currentTimeMillis());
+        Missed.add(c, new Missed(at, Schedule.hm(at), a.label, why));
         // ההתראות הישנות (אחת לכל שעון) מגרסאות קודמות
         try { nm(c).cancel(ID_MISSED + a.id); } catch (Throwable ignored) { }
 
-        int n = lines.size();
-        String title = n == 1 ? "השעון של " + Schedule.hm(a.hour, a.minute) + " פוספס" : n + " שעונים פוספסו";
+        List<Missed> list = Missed.all(c);
+        list = list.subList(0, Missed.unseen(c));
+        int n = list.size();
         Intent open = new Intent(c, MainActivity.class).putExtra(MainActivity.EXTRA_TAB, 0)
-                .putExtra(MainActivity.EXTRA_MISSED_SEEN, true)
+                .putExtra(MainActivity.EXTRA_MISSED, true)
                 .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TOP);
         Notification.Builder b = builder(c, CH_MISSED)
-                .setContentTitle(title)
-                .setContentText(n == 1 ? why : line)
+                .setContentTitle(n == 1 ? "השעון של " + list.get(0).time + " פוספס" : n + " שעונים פוספסו")
+                .setContentText(n == 1 ? why : Missed.summary(list))
                 .setNumber(n)
                 .setAutoCancel(true)
                 .setContentIntent(PendingIntent.getActivity(c, 40, open, Scheduler.piFlags()))
                 .setDeleteIntent(action(c, AlarmReceiver.ACTION_MISSED_SEEN, 0, 41));
-        if (Build.VERSION.SDK_INT >= 16) {
-            if (n == 1) {
-                b.setStyle(new Notification.BigTextStyle().bigText(why));
-            } else {
-                Notification.InboxStyle in = new Notification.InboxStyle();
-                for (int i = n - 1; i >= 0; i--) in.addLine(lines.get(i));
-                b.setStyle(in);
-            }
+        if (n == 1) {
+            b.setStyle(new Notification.BigTextStyle().bigText(why));
+        } else {
+            Notification.InboxStyle in = new Notification.InboxStyle();
+            for (Missed m : list) in.addLine(m.title() + " - " + m.why);
+            b.setStyle(in);
         }
         post(c, ID_MISSED, b.build());
     }
 
-    /** המשתמש ראה את השעונים שפוספסו (סגר את ההתראה או לחץ עליה): מתחילים רשימה חדשה. */
+    /** המשתמש ראה את השעונים שפוספסו (סגר את ההתראה או פתח את הרשימה): הספירה מתחילה מחדש. */
     static void missedSeen(Context c) {
-        c.getSharedPreferences("missed", Context.MODE_PRIVATE).edit().remove("lines").apply();
+        Missed.seen(c);
         try { nm(c).cancel(ID_MISSED); } catch (Throwable ignored) { }
-    }
-
-    private static final int MISSED_MAX = 10;
-
-    private static String join(java.util.List<String> l) {
-        StringBuilder sb = new StringBuilder();
-        for (String x : l) {
-            if (sb.length() > 0) sb.append('\n');
-            sb.append(x.replace('\n', ' '));
-        }
-        return sb.toString();
     }
 
     // ---------- לפני השעון ----------

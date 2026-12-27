@@ -76,7 +76,7 @@ public final class RingService extends Service {
             Files.log("הפעלת הצלצול נכשלה: " + t);
             for (int id : alarms) {
                 Alarm a = Store.get(c).alarm(id);
-                if (a != null) Notifier.missed(c, a, "השעון לא הצליח לצלצל (המערכת חסמה). פתח את האפליקציה פעם אחת.");
+                if (a != null) Notifier.missed(c, a, "המערכת חסמה את הצלצול. פתח את האפליקציה פעם אחת.");
             }
             Wake.release();
         }
@@ -327,7 +327,7 @@ public final class RingService extends Service {
             Clock.changed(c);
         } else {
             Alarm a = Store.get(c).alarm(it.id);
-            if (a != null) Notifier.missed(c, a, "השעון הושתק אחרי " + Schedule.duration(it.silence) + " בלי תגובה");
+            if (a != null) Notifier.missed(c, a, "הושתק אחרי " + Schedule.duration(it.silence) + " בלי תגובה");
             Clock.dismiss(c, it.id);
         }
     }

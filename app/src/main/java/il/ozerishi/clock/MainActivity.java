@@ -34,8 +34,8 @@ import java.util.Set;
 public final class MainActivity extends Activity implements Clock.Listener {
 
     static final String EXTRA_TAB = "tab";
-    /** נפתח מהתראת "שעונים שפוספסו" - הרשימה נקראה. */
-    static final String EXTRA_MISSED_SEEN = "missedSeen";
+    /** נפתח מהתראת "שעונים שפוספסו" - מציגים את הרשימה. */
+    static final String EXTRA_MISSED = "missedSeen";
     private static final int REQ_PERMS = 1;
 
     private Ui ui;
@@ -60,21 +60,23 @@ public final class MainActivity extends Activity implements Clock.Listener {
         super.onCreate(b);
         Files.initLog(this);
         tab = getIntent().getIntExtra(EXTRA_TAB, 0);
-        if (getIntent().getBooleanExtra(EXTRA_MISSED_SEEN, false)) Notifier.missedSeen(this);
         if (b == null && tab == 0) focusId = openingFocus();
         build();
         firstRun();
+        // לא בבנייה מחדש של המסך, ולא בחזרה מרשימת האפליקציות האחרונות (שם ה-Intent הישן נשלח שוב)
+        if (b == null && getIntent().getBooleanExtra(EXTRA_MISSED, false)
+                && (getIntent().getFlags() & Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY) == 0) missed();
         Updater.autoCheck(this, ui);
     }
 
     @Override protected void onNewIntent(Intent i) {
         super.onNewIntent(i);
-        if (i.getBooleanExtra(EXTRA_MISSED_SEEN, false)) Notifier.missedSeen(this);
         if (i.hasExtra(EXTRA_TAB)) {
             tab = i.getIntExtra(EXTRA_TAB, 0);
             selecting = false;
             refresh();
         }
+        if (i.getBooleanExtra(EXTRA_MISSED, false)) missed();
     }
 
     @Override protected void onResume() {
@@ -525,6 +527,29 @@ public final class MainActivity extends Activity implements Clock.Listener {
         });
     }
 
+    // ---------- שעונים שפוספסו ----------
+
+    private android.app.Dialog missedDialog;
+
+    /** כל שעון שפוספס: שעה ושם, ומתחת - היום והסיבה. כל שורה מקבלת מיקוד, כדי לגלול במקשים. */
+    private void missed() {
+        Notifier.missedSeen(this);
+        if (missedDialog != null) missedDialog.dismiss();
+        LinearLayout list = ui.column();
+        long now = System.currentTimeMillis();
+        for (Missed m : Missed.all(this)) {
+            LinearLayout row = ui.column();
+            row.setFocusable(true);
+            row.setPadding(ui.dp(16), ui.dp(8), ui.dp(16), ui.dp(8));
+            row.setBackgroundDrawable(ui.ghost(16));
+            row.addView(ui.text(m.title(), 18, ui.onSurface, true));
+            row.addView(ui.text(m.details(now), 14, ui.onSurfaceVariant, false));
+            list.addView(row, Ui.lp(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+        }
+        if (list.getChildCount() == 0) return;
+        missedDialog = ui.sheet("שעונים שפוספסו", list);
+    }
+
     // ---------- תפריט ----------
 
     private int focusedId() {
@@ -585,6 +610,10 @@ public final class MainActivity extends Activity implements Clock.Listener {
                     if (id > 0) selected.add(id);
                     refresh();
                 } });
+            }
+            if (!Missed.all(this).isEmpty()) {
+                names.add("שעונים שפוספסו");
+                acts.add(new Runnable() { @Override public void run() { missed(); } });
             }
         } else {
             final Timer t = id > 0 ? Store.get(this).timer(id) : null;
