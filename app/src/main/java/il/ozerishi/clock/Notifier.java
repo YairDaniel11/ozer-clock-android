@@ -112,8 +112,7 @@ final class Notifier {
         // ההתראות הישנות (אחת לכל שעון) מגרסאות קודמות
         try { nm(c).cancel(ID_MISSED + a.id); } catch (Throwable ignored) { }
 
-        List<Missed> list = Missed.all(c);
-        list = list.subList(0, Missed.unseen(c));
+        List<Missed> list = Missed.fresh(c);
         int n = list.size();
         Intent open = new Intent(c, MainActivity.class).putExtra(MainActivity.EXTRA_TAB, 0)
                 .putExtra(MainActivity.EXTRA_MISSED, true)

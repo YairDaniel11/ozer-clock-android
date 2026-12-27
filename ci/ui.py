@@ -12,7 +12,7 @@ def focus(r):
     f=[n for n in r.iter() if n.get('focused')=='true']; return tx(f[-1]) if f else 'none'
 cmd=sys.argv[1]
 if cmd=='focus': print(focus(tree())[:80])
-elif cmd=='texts': print(tx(tree())[:900].replace('\n',' '))
+elif cmd=='texts': print(tx(tree())[:1600].replace('\n',' '))
 elif cmd=='tap':
     w,h=map(int,re.findall(r'(\d+)x(\d+)',sh('wm','size'))[-1])
     for i in range(5):

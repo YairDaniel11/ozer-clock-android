@@ -57,6 +57,14 @@ public class MissedTest {
         assertEquals(at, Missed.due(a, now));
     }
 
+    @Test public void newestFirst() {
+        Missed old1 = new Missed(0, "8:00", "", ""), old2 = new Missed(0, "9:00", "", "");
+        Missed today = new Missed(200, "7:00", "", ""), yesterday = new Missed(100, "7:30", "", "");
+        List<Missed> l = Missed.latest(Arrays.asList(old1, old2, today, yesterday), 20);
+        assertEquals(Arrays.asList(today, yesterday, old2, old1), l);
+        assertEquals(Arrays.asList(today, yesterday), Missed.latest(Arrays.asList(old1, old2, today, yesterday), 2));
+    }
+
     @Test public void notificationLine() {
         Missed a = new Missed(1, "8:50", "שחרית", ""), b = new Missed(1, "8:40", "", "");
         assertEquals("לחץ לפירוט: 8:50, 8:40", Missed.summary(Arrays.asList(a, b)));

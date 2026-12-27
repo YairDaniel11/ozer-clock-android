@@ -39,14 +39,14 @@ adb install $G -r app/build/outputs/apk/debug/ozer-clock.apk | tail -1; sleep 4;
 start; menu; ui texts; ui down "שעונים שפוספסו" || ui tap "שעונים שפוספסו"; [ $TOUCH = 0 ] && k 23 || ui tap "שעונים שפוספסו"; sleep 2; shot upgraded-list
 T="$(ui texts)"; is "אחרי עדכון: עם שם" "$T" "$O1 · אחד"; is "אחרי עדכון: בלי שם" "$T" "$O2"; k 4 3
 echo "== שלושה חדשים: שניים מאוחרים ואחד שהושתק"
-seed '[[5,"שחרית",-26,10],[6,"",-1465,10],[7,"שיעור ערב עם שם ארוך במיוחד",0.6,1]]'; N1=$(hm "שחרית"); N2=$(hm ""); N3=$(hm "שיעור ערב עם שם ארוך במיוחד"); start; k 3
+seed '[[5,"שחרית",-26,10],[6,"",-1465,10],[7,"שיעור ערב עם שם ארוך במיוחד",1.1,1]]'; N1=$(hm "שחרית"); N2=$(hm ""); N3=$(hm "שיעור ערב עם שם ארוך במיוחד"); start; k 3
 for i in $(seq 40); do miss | grep -q "הושתק אחרי דקה" && break; sleep 4; done; sleep 3; miss; k 3; sleep 1
-shade; shot shade; T="$(ui texts)"; is "כותרת" "$T" "3 שעונים פוספסו"; [ $API = 19 ] && is "שורה" "$T" "לחץ לפירוט: $N3"
+shade; shot shade; T="$(ui texts)"; is "כותרת" "$T" "3 שעונים פוספסו"; [ $API = 19 ] && is "סדר לפי זמן" "$T" "$N1 · שחרית - הטלפון היה כבוי או שהשעה שונתה|$N2 - "
 ui tap "שעונים פוספסו"; sleep 4; shot list; T="$(ui texts)"
-is "כותרת הרשימה" "$T" "שעונים שפוספסו"; is "הושתק" "$T" "$N3 · שיעור ערב"; is "סיבה" "$T" "היום · הושתק אחרי דקה בלי תגובה"; is "שחרית" "$(miss)" "$N1	שחרית"
+is "כותרת הרשימה" "$T" "שעונים שפוספסו"; is "הושתק" "$T" "$N3 · שיעור ערב"; is "סיבה" "$T" "היום · הושתק אחרי דקה בלי תגובה"; is "שחרית" "$T" "$N1 · שחרית|היום"
 echo "focus: $(ui focus)"
 if [ $TOUCH = 0 ]; then
-  for i in 1 2 3 4 5; do k 20; echo "down $i: $(ui focus)"; done; is "חץ מגיע לסגירה" "$(ui focus)" "סגירה"; shot list-end; k 23; sleep 1; T="$(ui texts)"
+  for i in 1 2 3 4 5 6; do k 20; echo "down $i: $(ui focus)"; done; is "חץ מגיע לסגירה" "$(ui focus)" "סגירה"; shot list-end; k 23; sleep 1; T="$(ui texts)"
 else
   adb shell input swipe $((W/2)) $((H*2/3)) $((W/2)) $((H/3)) 300; sleep 1; shot list-end; T="$(ui texts)"; is "אתמול" "$T" "אתמול · הטלפון היה כבוי"; ui tap "סגירה"; sleep 1; T="$(ui texts)"
 fi

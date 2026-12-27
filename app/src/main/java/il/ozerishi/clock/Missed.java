@@ -41,9 +41,12 @@ final class Missed {
 
     /** מהחדש לישן. */
     static List<Missed> all(Context c) {
-        List<Missed> l = parse(sp(c).getString("lines", ""));
-        java.util.Collections.reverse(l);
-        return l;
+        return latest(parse(sp(c).getString("lines", "")), MAX);
+    }
+
+    /** השעונים שנוספו מאז שהמשתמש ראה, מהחדש לישן. */
+    static List<Missed> fresh(Context c) {
+        return latest(parse(sp(c).getString("lines", "")), unseen(c));
     }
 
     /** עד 1.7 נשמרו רק שעונים שעוד לא נראו, בלי מונה. */
@@ -57,6 +60,19 @@ final class Missed {
     }
 
     // ---------- טקסט (פונקציות טהורות) ----------
+
+    /**
+     * n האחרונים שנוספו, ממוינים מהחדש לישן לפי זמן הצלצול: כשהטלפון היה כבוי כמה שעונים נוספים יחד,
+     * לפי סדרם ברשימת השעונים ולא לפי השעה. שורות ישנות בלי רגע ידוע - בסוף.
+     */
+    static List<Missed> latest(List<Missed> added, int n) {
+        List<Missed> l = new ArrayList<>(added.subList(Math.max(0, added.size() - n), added.size()));
+        java.util.Collections.reverse(l);
+        java.util.Collections.sort(l, new java.util.Comparator<Missed>() {
+            @Override public int compare(Missed a, Missed b) { return a.at == b.at ? 0 : a.at > b.at ? -1 : 1; }
+        });
+        return l;
+    }
 
     /** שורה לכל שעון: רגע, שעה, שם וסיבה, מופרדים בטאב. */
     static String format(List<Missed> l) {
