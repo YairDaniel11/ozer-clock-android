@@ -270,7 +270,10 @@ public final class MainActivity extends Activity implements Clock.Listener {
         info.append(Schedule.daysText(a));
         col.addView(ui.text(info.toString(), 14, ui.onSurfaceVariant, false));
         String status;
-        if (a.snoozeUntil > now) status = "נודניק עד " + Schedule.hm(a.snoozeUntil);
+        if (a.snoozeUntil > now) {
+            status = "נודניק עד " + Schedule.hm(a.snoozeUntil);
+            if (Ring.autoSnooze(a.repeatsLeft, a.snooze, a.silence)) status += " · עוד " + Prefs.timesName(a.repeatsLeft) + " אם לא תענה";
+        }
         else if (!a.enabled) status = "כבוי";
         else if (a.nextAt > 0) status = Schedule.when(a.nextAt, now) + " · " + Schedule.until(a.nextAt, now);
         else status = "לא יצלצל (אין יום מתאים)";
@@ -557,6 +560,23 @@ public final class MainActivity extends Activity implements Clock.Listener {
         return f != null && f.getTag() instanceof Integer ? (Integer) f.getTag() : -1;
     }
 
+    /** "כיבוי כל השעונים של היום": מראה אילו שעות לא יצלצלו, ומבקש אישור. מחר הכל כרגיל. */
+    private void skipToday() {
+        List<Long> left = Clock.leftToday(this);
+        if (left.isEmpty()) return;
+        StringBuilder s = new StringBuilder();
+        for (int k = 0; k < left.size() && k < 8; k++) s.append(k == 0 ? "" : ", ").append(Schedule.hm(left.get(k)));
+        if (left.size() > 8) s.append(" ועוד ").append(left.size() - 8);
+        ui.confirm("כיבוי לכל היום", "לא יצלצלו היום: " + s + ". מחר השעונים יצלצלו כרגיל.", "כיבוי", "ביטול",
+                new Runnable() {
+                    @Override public void run() {
+                        List<Long> done = Clock.skipToday(MainActivity.this);
+                        Toast.makeText(MainActivity.this, done.size() == 1 ? "צלצול אחד בוטל להיום" : done.size() + " צלצולים בוטלו להיום",
+                                Toast.LENGTH_LONG).show();
+                    }
+                }, null);
+    }
+
     private void menu() {
         final List<String> names = new ArrayList<>();
         final List<Runnable> acts = new ArrayList<>();
@@ -594,9 +614,20 @@ public final class MainActivity extends Activity implements Clock.Listener {
                     }
                 }
                 if (a.snoozeUntil > System.currentTimeMillis()) {
-                    names.add("ביטול הנודניק");
+                    names.add(a.repeatsLeft > 0 ? "ביטול הנודניקים" : "ביטול הנודניק");
                     acts.add(new Runnable() { @Override public void run() { Clock.dismiss(MainActivity.this, a.id); } });
                 }
+            }
+            if (!Clock.leftToday(this).isEmpty()) {
+                names.add("כיבוי כל השעונים של היום");
+                acts.add(new Runnable() { @Override public void run() { skipToday(); } });
+            }
+            if (Clock.skippedToday(this)) {
+                names.add("החזרת השעונים של היום");
+                acts.add(new Runnable() { @Override public void run() {
+                    int n = Clock.unskipToday(MainActivity.this);
+                    Toast.makeText(MainActivity.this, n == 1 ? "שעון אחד הוחזר" : n + " שעונים הוחזרו", Toast.LENGTH_SHORT).show();
+                } });
             }
             names.add("שעון מהיר (ברירות המחדל)");
             acts.add(new Runnable() { @Override public void run() { quickAdd(); } });

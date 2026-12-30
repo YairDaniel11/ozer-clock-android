@@ -26,6 +26,8 @@ final class Alarm {
     int snooze = 10;
     /** השתקה אוטומטית אחרי X דקות צלצול; 0 = אף פעם. */
     int silence = 10;
+    /** נודניק אוטומטי: כמה פעמים לחזור לבד כשלא עונים עד ההשתקה (0 = בלי). המרווח = snooze. */
+    int repeats;
     /** Ring.M_* - מה לעשות בכל פרופיל צלצול (0 = לפי ההגדרה הכללית). */
     int ringMode;
     boolean enabled = true;
@@ -37,6 +39,8 @@ final class Alarm {
     long skip;
     /** סוף הנודניק (0 = לא בנודניק). */
     long snoozeUntil;
+    /** כמה נודניקים אוטומטיים נשארו לצלצול הנוכחי (מצב, לא הגדרה). מתאפס בכיבוי. */
+    int repeatsLeft;
     /** המופע האחרון שהופעל - כדי לא לצלצל פעמיים על אותו מופע. */
     long lastFired;
     /** המופע הבא שתוזמן (0 = אין). מחושב ב-Scheduler. */
@@ -57,12 +61,14 @@ final class Alarm {
         a.vibrate = vibrate;
         a.snooze = snooze;
         a.silence = silence;
+        a.repeats = repeats;
         a.ringMode = ringMode;
         a.enabled = enabled;
         a.zman = zman;
         a.offset = offset;
         a.skip = skip;
         a.snoozeUntil = snoozeUntil;
+        a.repeatsLeft = repeatsLeft;
         a.lastFired = lastFired;
         a.nextAt = nextAt;
         a.created = created;
@@ -82,6 +88,7 @@ final class Alarm {
         vibrate = a.vibrate;
         snooze = a.snooze;
         silence = a.silence;
+        repeats = a.repeats;
         ringMode = a.ringMode;
         zman = a.zman;
         offset = a.offset;
@@ -95,6 +102,7 @@ final class Alarm {
     void resetSchedule() {
         nextAt = 0;
         snoozeUntil = 0;
+        repeatsLeft = 0;
         skip = 0;
     }
 }

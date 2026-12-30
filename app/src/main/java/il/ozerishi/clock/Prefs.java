@@ -62,6 +62,32 @@ final class Prefs {
     static int defSnooze(Context c) { return sp(c).getInt("def_snooze", 10); }
     static void setDefSnooze(Context c, int v) { sp(c).edit().putInt("def_snooze", v).apply(); }
 
+    /** נודניק אוטומטי: כמה פעמים לחזור לבד כשלא עונים. המקסימום זהה ל-Json ול-Link. */
+    static final int[] REPEATS = {0, 1, 2, 3, 4, 5, 10};
+    static final int REPEATS_MAX = 10;
+
+    /** "בלי" / "פעם אחת" / "3 פעמים". */
+    static String timesName(int n) {
+        return n <= 0 ? "בלי" : n == 1 ? "פעם אחת" : n == 2 ? "פעמיים" : n + " פעמים";
+    }
+
+    /** מה שמוצג בשורה: "3 פעמים, כל 10 דקות", או למה זה לא יפעל בשעון הזה. */
+    static String repeatsName(int repeats, int snooze, int silence) {
+        if (repeats <= 0) return timesName(0);
+        if (snooze <= 0) return timesName(repeats) + " (צריך נודניק)";
+        if (silence <= 0) return timesName(repeats) + " (צריך השתקה אוטומטית)";
+        return timesName(repeats) + ", כל " + snoozeName(snooze);
+    }
+
+    static String[] repeatsNames() {
+        String[] s = new String[REPEATS.length];
+        for (int i = 0; i < s.length; i++) s[i] = timesName(REPEATS[i]);
+        return s;
+    }
+
+    static int defRepeats(Context c) { return sp(c).getInt("def_repeats", 0); }
+    static void setDefRepeats(Context c, int v) { sp(c).edit().putInt("def_repeats", v).apply(); }
+
     static int defSilence(Context c) { return sp(c).getInt("def_silence", 10); }
     static void setDefSilence(Context c, int v) { sp(c).edit().putInt("def_silence", v).apply(); }
 

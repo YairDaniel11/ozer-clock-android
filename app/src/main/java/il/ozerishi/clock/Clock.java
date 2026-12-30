@@ -79,6 +79,7 @@ final class Clock {
         a.vibrate = Prefs.defVibrate(c);
         a.snooze = Prefs.defSnooze(c);
         a.silence = Prefs.defSilence(c);
+        a.repeats = Prefs.defRepeats(c);
         a.ringMode = Prefs.defRingMode(c);
         a.enabled = true;
         return a;
@@ -159,6 +160,97 @@ final class Clock {
         return r;
     }
 
+    /**
+     * "כיבוי לכל היום": כל שעון שעוד היה מצלצל היום (עד חצות) מדלג על המופעים של היום, וכל נודניק,
+     * כולל הנודניקים האוטומטיים, מתבטל. שעון חד-פעמי של היום נכבה (כמו בדילוג רגיל). מחר הכל כרגיל:
+     * הדילוג נמחק לבד (Scheduler). מחזיר את השעות שדולגו, ממוינות.
+     */
+    static List<Long> skipToday(Context c) {
+        final long now = System.currentTimeMillis();
+        final TimeZone tz = TimeZone.getDefault();
+        final long end = Schedule.endOfDay(now, tz);
+        final Zmanim.City city = city(c);
+        final List<Long> skipped = new ArrayList<>();
+        Store.get(c).edit(new Store.Edit<Void>() {
+            @Override public Void apply(List<Alarm> alarms, List<Timer> timers) {
+                for (Alarm a : alarms) {
+                    if (a.snoozeUntil > 0) skipped.add(a.snoozeUntil);
+                    a.snoozeUntil = 0;
+                    a.repeatsLeft = 0;
+                    if (!a.enabled) continue;
+                    long last = Schedule.lastBefore(a, Math.max(now, a.lastFired), end, tz, city);
+                    if (last == 0) continue;
+                    skipped.add(last);
+                    if (a.once()) {
+                        a.enabled = false;
+                        a.resetSchedule();
+                    } else {
+                        a.skip = Math.max(a.skip, last);
+                        a.nextAt = 0;
+                    }
+                }
+                return null;
+            }
+        });
+        java.util.Collections.sort(skipped);
+        Files.log("כיבוי לכל היום: " + skipped.size() + " צלצולים");
+        changed(c);
+        return skipped;
+    }
+
+    /** השעונים שעוד היו מצלצלים היום (עד חצות), כולל נודניקים - לפני "כיבוי לכל היום". ממוין. */
+    static List<Long> leftToday(Context c) {
+        long now = System.currentTimeMillis();
+        TimeZone tz = TimeZone.getDefault();
+        long end = Schedule.endOfDay(now, tz);
+        Zmanim.City city = city(c);
+        List<Long> r = new ArrayList<>();
+        for (Alarm a : Store.get(c).alarms()) {
+            if (a.snoozeUntil > now) r.add(a.snoozeUntil);
+            if (!a.enabled) continue;
+            long after = Math.max(now, a.lastFired), t = after;
+            for (int i = 0; i < 1440; i++) {
+                long n = Schedule.next(a, t, tz, city);
+                if (n == 0 || n >= end) break;
+                r.add(n);
+                t = n;
+            }
+        }
+        java.util.Collections.sort(r);
+        return r;
+    }
+
+    /** ביטול "כיבוי לכל היום": מחזיר את השעונים שמדלגים על מופע של היום. מחזיר כמה הוחזרו. */
+    static int unskipToday(Context c) {
+        final long now = System.currentTimeMillis();
+        final long end = Schedule.endOfDay(now, TimeZone.getDefault());
+        Integer n = Store.get(c).edit(new Store.Edit<Integer>() {
+            @Override public Integer apply(List<Alarm> alarms, List<Timer> timers) {
+                int k = 0;
+                for (Alarm a : alarms) {
+                    if (!a.enabled || a.skip <= now || a.skip >= end) continue;
+                    a.skip = 0;
+                    a.nextAt = 0;
+                    k++;
+                }
+                return k;
+            }
+        });
+        if (n > 0) {
+            Files.log("החזרת השעונים של היום: " + n);
+            changed(c);
+        }
+        return n;
+    }
+
+    /** האם יש שעון שמדלג על מופע של היום (בשביל "החזרת השעונים של היום"). */
+    static boolean skippedToday(Context c) {
+        long now = System.currentTimeMillis();
+        long end = Schedule.endOfDay(now, TimeZone.getDefault());
+        for (Alarm a : Store.get(c).alarms()) if (a.enabled && a.skip > now && a.skip < end) return true;
+        return false;
+    }
+
     static boolean unskip(Context c, final int id) {
         Boolean ok = Store.get(c).edit(new Store.Edit<Boolean>() {
             @Override public Boolean apply(List<Alarm> alarms, List<Timer> timers) {
@@ -188,11 +280,39 @@ final class Clock {
         changed(c);
     }
 
-    /** כיבוי שעון שצלצל (או ביטול נודניק). */
+    /**
+     * נודניק אוטומטי: צלצול שהושתק בלי תגובה חוזר בעוד a.snooze דקות, כל עוד נשארו חזרות.
+     * מחזיר false אם לא נשארו (ואז השעון נרשם כפוספס וכבה, כמו קודם).
+     */
+    static boolean autoSnooze(Context c, final int id) {
+        final long now = System.currentTimeMillis();
+        final int[] left = {-1};
+        Store.get(c).edit(new Store.Edit<Void>() {
+            @Override public Void apply(List<Alarm> alarms, List<Timer> timers) {
+                for (Alarm a : alarms) {
+                    if (a.id != id || !Ring.autoSnooze(a.repeatsLeft, a.snooze, a.silence)) continue;
+                    a.repeatsLeft--;
+                    a.snoozeUntil = now + a.snooze * 60000L;
+                    left[0] = a.repeatsLeft;
+                }
+                return null;
+            }
+        });
+        if (left[0] < 0) return false;
+        Files.log("שעון " + id + ": נודניק אוטומטי, נשארו " + left[0]);
+        changed(c);
+        return true;
+    }
+
+    /** כיבוי שעון שצלצל (או ביטול נודניק, כולל הנודניקים האוטומטיים הבאים). */
     static void dismiss(Context c, final int id) {
         Store.get(c).edit(new Store.Edit<Void>() {
             @Override public Void apply(List<Alarm> alarms, List<Timer> timers) {
-                for (Alarm a : alarms) if (a.id == id) a.snoozeUntil = 0;
+                for (Alarm a : alarms) {
+                    if (a.id != id) continue;
+                    a.snoozeUntil = 0;
+                    a.repeatsLeft = 0;
+                }
                 return null;
             }
         });
@@ -245,7 +365,10 @@ final class Clock {
                         long late = now - a.snoozeUntil;
                         a.snoozeUntil = 0;
                         if (late < LATE) d.alarms.add(a.id);
-                        else d.missed.add(a.copy());
+                        else {
+                            a.repeatsLeft = 0;
+                            d.missed.add(a.copy());
+                        }
                         continue;
                     }
                     if (a.enabled && a.nextAt > 0 && a.nextAt > a.lastFired && a.nextAt <= now + EARLY) {
@@ -254,6 +377,8 @@ final class Clock {
                         a.lastFired = a.nextAt;
                         a.nextAt = 0;
                         if (a.once()) a.enabled = false;
+                        // מופע חדש: מתחילים את סדרת הנודניקים האוטומטיים מחדש
+                        a.repeatsLeft = late < LATE ? a.repeats : 0;
                         if (late < LATE) d.alarms.add(a.id);
                         else d.missed.add(before);
                     }

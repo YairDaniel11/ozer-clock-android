@@ -97,6 +97,7 @@ final class Notifier {
         if (Build.VERSION.SDK_INT >= 21) b.setCategory(timer ? Notification.CATEGORY_ALARM : Notification.CATEGORY_ALARM);
         b.addAction(0, timer ? "עוד דקה" : "נודניק", action(c, AlarmReceiver.ACTION_RING_SNOOZE, 0, 21));
         b.addAction(0, timer ? "עצירה" : "כיבוי", action(c, AlarmReceiver.ACTION_RING_DISMISS, 0, 22));
+        if (!timer) b.addAction(0, "כיבוי לכל היום", action(c, AlarmReceiver.ACTION_RING_DAY, 0, 23));
         return b.build();
     }
 
@@ -179,12 +180,16 @@ final class Notifier {
         for (Alarm a : Store.get(c).alarms()) {
             int nid = ID_SNOOZE + a.id;
             if (a.snoozeUntil > now && !RingService.isRinging(a.id)) {
+                String what = a.label.length() > 0 ? a.label : "שעון של " + Schedule.hm(a.hour, a.minute);
+                // נודניק אוטומטי: כמה פעמים עוד יחזור אם לא עונים, וכפתור שמבטל את כולם מראש
+                boolean auto = Ring.autoSnooze(a.repeatsLeft, a.snooze, a.silence);
+                if (auto) what += " · אם לא תענה, יחזור עוד " + Prefs.timesName(a.repeatsLeft);
                 Notification.Builder b = builder(c, CH_SNOOZE)
                         .setContentTitle("נודניק עד " + Schedule.hm(a.snoozeUntil))
-                        .setContentText(a.label.length() > 0 ? a.label : "שעון של " + Schedule.hm(a.hour, a.minute))
+                        .setContentText(what)
                         .setOngoing(true)
                         .setContentIntent(openMain(c, 0));
-                b.addAction(0, "כיבוי", action(c, AlarmReceiver.ACTION_DISMISS, a.id, 1000 + a.id));
+                b.addAction(0, auto ? "ביטול הנודניקים" : "כיבוי", action(c, AlarmReceiver.ACTION_DISMISS, a.id, 1000 + a.id));
                 post(c, nid, b.build());
             } else {
                 try { nm.cancel(nid); } catch (Throwable ignored) { }

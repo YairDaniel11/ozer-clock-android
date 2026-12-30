@@ -212,7 +212,7 @@ public class Link extends ContentProvider {
     /**
      * יצירה או עריכה. extras: id (עריכה), hour+minute, days (ביטים: ראשון=1 ... שבת=64; 0 או חסר = פעם אחת),
      * weekdays_only (כל יום בלי שבת וחג), label, zman (אינדקס) + offset (דקות, שלילי = לפני), vibrate,
-     * snooze (דקות), sound, enabled. שעון זהה שכבר קיים לא משוכפל - מופעל ומוחזר existing=true.
+     * snooze (דקות), repeats (נודניק אוטומטי: כמה פעמים), sound, enabled. שעון זהה שכבר קיים לא משוכפל - מופעל ומוחזר existing=true.
      */
     private Bundle set(Context c, Bundle r, String arg, Bundle e) {
         Alarm a;
@@ -256,6 +256,7 @@ public class Link extends ContentProvider {
         if (has(e, "label")) a.label = String.valueOf(e.get("label"));
         if (has(e, "vibrate")) a.vibrate = flag(e, "vibrate", true);
         if (has(e, "snooze")) a.snooze = Json.clamp(num(e, "snooze", 10), 0, 120);
+        if (has(e, "repeats")) a.repeats = Json.clamp(num(e, "repeats", 0), 0, Prefs.REPEATS_MAX);
         if (has(e, "sound")) a.sound = String.valueOf(e.get("sound"));
         if (has(e, "enabled")) a.enabled = flag(e, "enabled", true);
         else if (!editing) a.enabled = true;

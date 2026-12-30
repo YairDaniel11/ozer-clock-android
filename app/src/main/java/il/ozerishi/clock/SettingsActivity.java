@@ -61,6 +61,13 @@ public final class SettingsActivity extends Activity {
                 });
             }
         });
+        Dialogs.row(ui, list, "נודניק אוטומטי (אם לא עונים)", Prefs.repeatsName(Prefs.defRepeats(this), Prefs.defSnooze(this), Prefs.defSilence(this)), new View.OnClickListener() {
+            @Override public void onClick(View v) {
+                ui.choose("נודניק אוטומטי - כמה פעמים לחזור?", Prefs.repeatsNames(), Prefs.indexOf(Prefs.REPEATS, Prefs.defRepeats(SettingsActivity.this), -1), new Ui.OnChoose() {
+                    @Override public void onChoose(int i) { Prefs.setDefRepeats(SettingsActivity.this, Prefs.REPEATS[i]); done(); }
+                });
+            }
+        });
         Dialogs.row(ui, list, "השתקה אוטומטית", Prefs.SILENCE_NAMES[Prefs.indexOf(Prefs.SILENCES, Prefs.defSilence(this), 3)], new View.OnClickListener() {
             @Override public void onClick(View v) {
                 ui.choose("השתקה אוטומטית", Prefs.SILENCE_NAMES, Prefs.indexOf(Prefs.SILENCES, Prefs.defSilence(SettingsActivity.this), -1), new Ui.OnChoose() {

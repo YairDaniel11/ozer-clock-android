@@ -15,6 +15,8 @@ public final class AlarmReceiver extends BroadcastReceiver {
     static final String ACTION_TIMER_CANCEL = "il.ozerishi.clock.TIMER_CANCEL";
     static final String ACTION_RING_SNOOZE = "il.ozerishi.clock.RING_SNOOZE";
     static final String ACTION_RING_DISMISS = "il.ozerishi.clock.RING_DISMISS";
+    /** כיבוי השעון שמצלצל וגם של כל השעונים שעוד נשארו היום. */
+    static final String ACTION_RING_DAY = "il.ozerishi.clock.RING_DAY";
     static final String ACTION_MISSED_SEEN = "il.ozerishi.clock.MISSED_SEEN";
 
     @Override public void onReceive(Context c, Intent intent) {
@@ -42,6 +44,8 @@ public final class AlarmReceiver extends BroadcastReceiver {
                 RingService.snoozeCurrent(c);
             } else if (ACTION_RING_DISMISS.equals(a)) {
                 RingService.dismissCurrent(c);
+            } else if (ACTION_RING_DAY.equals(a)) {
+                RingService.dismissDay(c);
             } else if (ACTION_MISSED_SEEN.equals(a)) {
                 Notifier.missedSeen(c);
             } else {

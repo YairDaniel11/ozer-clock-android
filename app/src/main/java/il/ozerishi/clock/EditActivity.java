@@ -162,6 +162,16 @@ public final class EditActivity extends Activity {
                 });
             }
         });
+        Dialogs.row(ui, list, "נודניק אוטומטי (אם לא עונים)", Prefs.repeatsName(a.repeats, a.snooze, a.silence), new View.OnClickListener() {
+            @Override public void onClick(View v) {
+                ui.choose("נודניק אוטומטי - כמה פעמים לחזור?", Prefs.repeatsNames(), Prefs.indexOf(Prefs.REPEATS, a.repeats, -1), new Ui.OnChoose() {
+                    @Override public void onChoose(int i) {
+                        a.repeats = Prefs.REPEATS[i];
+                        fill();
+                    }
+                });
+            }
+        });
         Dialogs.row(ui, list, "השתקה אוטומטית", Prefs.SILENCE_NAMES[Prefs.indexOf(Prefs.SILENCES, a.silence, 3)],
                 new View.OnClickListener() {
                     @Override public void onClick(View v) {
@@ -443,6 +453,7 @@ public final class EditActivity extends Activity {
         Prefs.setDefSnooze(this, (Integer) p[6]);
         Prefs.setDefSilence(this, (Integer) p[7]);
         Prefs.setDefRingMode(this, (Integer) p[8]);
+        Prefs.setDefRepeats(this, (Integer) p[9]);
         Backup.auto(this);
         Toast.makeText(this, "ברירת המחדל חזרה להגדרה הקודמת", Toast.LENGTH_SHORT).show();
     }
@@ -450,7 +461,7 @@ public final class EditActivity extends Activity {
     private void saveDefaults() {
         prevDefaults = new Object[]{Prefs.defDays(this), Prefs.defNoRest(this), Prefs.defCholHamoed(this),
                 Prefs.defSound(this), Prefs.defSoundTitle(this), Prefs.defVibrate(this), Prefs.defSnooze(this),
-                Prefs.defSilence(this), Prefs.defRingMode(this)};
+                Prefs.defSilence(this), Prefs.defRingMode(this), Prefs.defRepeats(this)};
         Prefs.setDefDays(this, a.days);
         Prefs.setDefNoRest(this, a.noRest);
         Prefs.setDefCholHamoed(this, a.cholHamoed);
@@ -459,6 +470,7 @@ public final class EditActivity extends Activity {
         Prefs.setDefSnooze(this, a.snooze);
         Prefs.setDefSilence(this, a.silence);
         Prefs.setDefRingMode(this, a.ringMode);
+        Prefs.setDefRepeats(this, a.repeats);
         Backup.auto(this);
         Toast.makeText(this, "נשמר כברירת מחדל לשעונים חדשים", Toast.LENGTH_SHORT).show();
     }

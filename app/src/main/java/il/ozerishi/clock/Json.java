@@ -22,6 +22,7 @@ final class Json {
         o.put("vibrate", a.vibrate);
         o.put("snooze", a.snooze);
         o.put("silence", a.silence);
+        o.put("repeats", a.repeats);
         o.put("ring_mode", a.ringMode);
         o.put("enabled", a.enabled);
         o.put("zman", a.zman);
@@ -30,6 +31,7 @@ final class Json {
         if (withState) {
             o.put("skip", a.skip);
             o.put("snooze_until", a.snoozeUntil);
+            o.put("repeats_left", a.repeatsLeft);
             o.put("last_fired", a.lastFired);
             o.put("next_at", a.nextAt);
         }
@@ -50,6 +52,7 @@ final class Json {
         a.vibrate = o.optBoolean("vibrate", true);
         a.snooze = clamp(o.optInt("snooze", 10), 0, 120);
         a.silence = clamp(o.optInt("silence", 10), 0, 120);
+        a.repeats = clamp(o.optInt("repeats", 0), 0, Prefs.REPEATS_MAX);
         a.ringMode = clamp(o.optInt("ring_mode", 0), 0, Ring.M_NAMES.length - 1);
         a.enabled = o.optBoolean("enabled", true);
         a.zman = o.optInt("zman", -1);
@@ -58,6 +61,7 @@ final class Json {
         a.created = o.optLong("created", 0);
         a.skip = o.optLong("skip", 0);
         a.snoozeUntil = o.optLong("snooze_until", 0);
+        a.repeatsLeft = clamp(o.optInt("repeats_left", 0), 0, Prefs.REPEATS_MAX);
         a.lastFired = o.optLong("last_fired", 0);
         a.nextAt = o.optLong("next_at", 0);
         return a;

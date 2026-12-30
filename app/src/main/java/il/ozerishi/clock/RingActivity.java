@@ -16,19 +16,22 @@ import android.view.ViewGroup;
 import android.view.WindowManager;
 import android.widget.LinearLayout;
 import android.widget.TextView;
+import android.widget.Toast;
 
 import java.util.Calendar;
 
 /**
  * מסך הצלצול: עולה גם על מסך נעול ומדליק את המסך. שעה גדולה, תווית, תאריך עברי, ושני כפתורים.
  * מקשים: ✱, ספרות ומקשי עוצמה = נודניק (בטיימר: עוד דקה); # ומקש ימני עליון (חזור) = כיבוי, כמו בשעון
- * המקורי של ה-Qin; אישור = הכפתור הממוקד. המיקוד ההתחלתי על כיבוי או על נודניק, לפי ההגדרה (Prefs.ringKey).
+ * המקורי של ה-Qin; לחיצה ארוכה על # = כיבוי לכל היום (בשעון); אישור = הכפתור הממוקד. המיקוד ההתחלתי על כיבוי או על נודניק, לפי ההגדרה (Prefs.ringKey).
  */
 public final class RingActivity extends Activity implements RingService.Listener {
 
     private Ui ui;
     private TextView clock, title, sub, date;
-    private TextView snoozeBtn, dismissBtn, keys;
+    private TextView snoozeBtn, dismissBtn, dayBtn, keys;
+    /** לחיצה ארוכה על # כבר טופלה - לא לכבות שוב כשהמקש משתחרר. */
+    private boolean poundLong;
     /** הצלצול שכבר מוצג - כדי לא להחזיר את המיקוד לברירת המחדל אחרי שהמשתמש עבר לכפתור אחר. */
     private RingService.Item shown;
     /** יש בטלפון מקש אישור. */
@@ -102,6 +105,15 @@ public final class RingActivity extends Activity implements RingService.Listener
         });
         root.addView(dismissBtn, Ui.lp(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
 
+        // כיבוי של השעון הזה ושל כל השעונים שעוד נשארו היום (קמתי - לא צריך את השאר). מחר כרגיל.
+        dayBtn = ui.tonal("כיבוי לכל היום");
+        dayBtn.setTextSize(TypedValue.COMPLEX_UNIT_SP, 16 * ui.scale);
+        dayBtn.setMinHeight(ui.dp(48));
+        dayBtn.setOnClickListener(new View.OnClickListener() {
+            @Override public void onClick(View v) { dismissDay(); }
+        });
+        root.addView(dayBtn, ui.margins(Ui.lp(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT), 0, 12, 0, 0));
+
         keys = ui.text("✱ / ספרה / עוצמה = נודניק   ·   # / ימני = כיבוי", 13, ui.onSurfaceVariant, false);
         keys.setGravity(Gravity.CENTER);
         keys.setPadding(0, ui.dp(12), 0, 0);
@@ -172,7 +184,9 @@ public final class RingActivity extends Activity implements RingService.Listener
             return;
         }
         title.setText(it.title);
-        sub.setText(it.text);
+        sub.setText(!it.timer && it.repeatsLeft > 0
+                ? it.text + "\nאם לא תענה, יחזור עוד " + Prefs.timesName(it.repeatsLeft) : it.text);
+        dayBtn.setVisibility(it.timer ? View.GONE : View.VISIBLE);
         boolean canSnooze = it.timer || it.snooze > 0;
         if (it.timer) {
             snoozeBtn.setText("עוד דקה");
@@ -181,7 +195,7 @@ public final class RingActivity extends Activity implements RingService.Listener
         } else {
             snoozeBtn.setText(it.snooze > 0 ? "נודניק " + Prefs.snoozeName(it.snooze) : "אין נודניק");
             dismissBtn.setText("כיבוי");
-            keys.setText(it.snooze > 0 ? "✱ / ספרה / עוצמה = נודניק   ·   # / ימני = כיבוי" : "# / ימני = כיבוי");
+            keys.setText((it.snooze > 0 ? "✱ / ספרה / עוצמה = נודניק   ·   " : "") + "# / ימני = כיבוי   ·   # ארוך = לכל היום");
         }
         // גם כשבא בתור טיימר אחרי שעון בלי נודניק - הכפתור חוזר לפעול
         snoozeBtn.setEnabled(canSnooze);
@@ -220,6 +234,17 @@ public final class RingActivity extends Activity implements RingService.Listener
         RingService.dismissCurrent(getApplicationContext());
     }
 
+    /** כיבוי לכל היום. בטיימר - עצירה רגילה. */
+    private void dismissDay() {
+        RingService.Item it = RingService.current();
+        if (it == null || it.timer) {
+            dismiss();
+            return;
+        }
+        Toast.makeText(this, "השעונים של היום כובו. מחר כרגיל.", Toast.LENGTH_LONG).show();
+        RingService.dismissDay(getApplicationContext());
+    }
+
     @Override public boolean onKeyDown(int code, KeyEvent e) {
         switch (code) {
             case KeyEvent.KEYCODE_STAR:
@@ -229,7 +254,11 @@ public final class RingActivity extends Activity implements RingService.Listener
                 snooze();
                 return true;
             case KeyEvent.KEYCODE_POUND:
-                dismiss();
+                // הכיבוי בשחרור המקש, כדי להבחין בלחיצה ארוכה (כיבוי לכל היום)
+                if (e.getRepeatCount() == 0) {
+                    poundLong = false;
+                    e.startTracking();
+                }
                 return true;
             case KeyEvent.KEYCODE_BACK:
                 // מקש ימני עליון ב-Qin = חזור: מכבה, כמו בשעון המקורי של שיאומי
@@ -244,7 +273,21 @@ public final class RingActivity extends Activity implements RingService.Listener
         }
     }
 
+    @Override public boolean onKeyLongPress(int code, KeyEvent e) {
+        if (code == KeyEvent.KEYCODE_POUND) {
+            poundLong = true;
+            dismissDay();
+            return true;
+        }
+        return super.onKeyLongPress(code, e);
+    }
+
     @Override public boolean onKeyUp(int code, KeyEvent e) {
+        if (code == KeyEvent.KEYCODE_POUND) {
+            if (!poundLong && !e.isCanceled()) dismiss();
+            poundLong = false;
+            return true;
+        }
         // לא לתת למקשי העוצמה לשנות עוצמה אחרי שהשתמשנו בהם לנודניק
         if (code == KeyEvent.KEYCODE_VOLUME_UP || code == KeyEvent.KEYCODE_VOLUME_DOWN) return true;
         return super.onKeyUp(code, e);

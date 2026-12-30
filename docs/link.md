@@ -28,7 +28,7 @@ Provider: `content://il.ozerishi.clock.link`, מוגן בהרשאת החתימה
 
 **`next`** - `found` (boolean). אם נמצא: `id`, `hour`, `minute`, `label`, `next_at`, `when` ("מחר 6:00"), `until` ("בעוד 8 שעות").
 
-**`set`** - יוצר שעון או עורך (עם `id`). extras: `hour`, `minute`, `days`, `weekdays_only` (כל יום בלי שבת וחג), `label`, `zman` (אינדקס) + `offset` (דקות, שלילי = לפני), `vibrate`, `snooze` (דקות, 0 = בלי), `sound`, `enabled`. בלי `days` = פעם אחת. שעון זהה שכבר קיים לא משוכפל (מופעל ומוחזר, `existing=true`). מחזיר `id`, `hour`, `minute`, `label`, `next_at`, `when`, `until`, `existing`, `edited`.
+**`set`** - יוצר שעון או עורך (עם `id`). extras: `hour`, `minute`, `days`, `weekdays_only` (כל יום בלי שבת וחג), `label`, `zman` (אינדקס) + `offset` (דקות, שלילי = לפני), `vibrate`, `snooze` (דקות, 0 = בלי), `repeats` (נודניק אוטומטי: כמה פעמים לחזור לבד אם לא עונים, 0-10), `sound`, `enabled`. בלי `days` = פעם אחת. שעון זהה שכבר קיים לא משוכפל (מופעל ומוחזר, `existing=true`). מחזיר `id`, `hour`, `minute`, `label`, `next_at`, `when`, `until`, `existing`, `edited`.
 
 **`enable` / `disable`** - מחזיר `count` (ובשעון בודד גם פרטיו).
 

@@ -109,4 +109,26 @@ public class ScheduleTest {
         assertAt(Schedule.at(d, 1440 + 15), 2026, 12, 11, 0, 15);
         assertTrue(Schedule.at(d, 60) > Schedule.at(d, 59));
     }
+
+    // ---------- כיבוי לכל היום ----------
+
+    @Test public void endOfDayIsNextMidnight() {
+        assertAt(Schedule.endOfDay(t(2026, 12, 30, 7, 5), TZ), 2026, 12, 31, 0, 0);
+        assertAt(Schedule.endOfDay(t(2026, 12, 30, 0, 0), TZ), 2026, 12, 31, 0, 0);
+    }
+
+    @Test public void lastBeforeFindsTodaysInstanceOnly() {
+        long now = t(2026, 12, 30, 7, 5);
+        long end = Schedule.endOfDay(now, TZ);
+        assertAt(Schedule.lastBefore(alarm(8, 30, Alarm.EVERY_DAY), now, end, TZ, null), 2026, 12, 30, 8, 30);
+        assertEquals("כבר צלצל היום", 0, Schedule.lastBefore(alarm(7, 0, Alarm.EVERY_DAY), now, end, TZ, null));
+        assertEquals("לא ביום הזה (רביעי)", 0, Schedule.lastBefore(alarm(8, 30, Alarm.SUN), now, end, TZ, null));
+    }
+
+    @Test public void skipOnTodaysInstanceLeavesTomorrow() {
+        long now = t(2026, 12, 30, 7, 5);
+        Alarm a = alarm(8, 30, Alarm.EVERY_DAY);
+        a.skip = Schedule.lastBefore(a, now, Schedule.endOfDay(now, TZ), TZ, null);
+        assertAt(Schedule.next(a, now, TZ, null), 2026, 12, 31, 8, 30);
+    }
 }

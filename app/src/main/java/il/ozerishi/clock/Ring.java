@@ -31,6 +31,14 @@ final class Ring {
         return key == KEY_SNOOZE && !timer && snooze > 0;
     }
 
+    /**
+     * נודניק אוטומטי: האם צלצול שהושתק בלי תגובה יחזור לבד. צריך שנשארו חזרות, שיש נודניק (המרווח),
+     * ושיש השתקה אוטומטית (אחרת הצלצול לא נגמר מעצמו).
+     */
+    static boolean autoSnooze(int left, int snooze, int silence) {
+        return left > 0 && snooze > 0 && silence > 0;
+    }
+
     /** SOUND | VIBRATE לפי השעון, פרופיל הטלפון וההגדרות הכלליות. */
     static int decide(int alarmMode, boolean alarmVibrate, int ringer, int vibratePref, int silentPref) {
         int normal = SOUND | (alarmVibrate ? VIBRATE : 0);

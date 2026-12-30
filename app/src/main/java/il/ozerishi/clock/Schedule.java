@@ -37,6 +37,30 @@ final class Schedule {
         return 0;
     }
 
+    /** תחילת היום הבא (חצות) לפי שעון הקיר. */
+    static long endOfDay(long now, TimeZone tz) {
+        Calendar day = Calendar.getInstance(tz);
+        day.setTimeInMillis(now);
+        midnight(day);
+        day.add(Calendar.DAY_OF_MONTH, 1);
+        return day.getTimeInMillis();
+    }
+
+    /**
+     * "כיבוי לכל היום": המופע האחרון של השעון אחרי after ולפני end (בדרך כלל יש רק אחד ביום), או 0 אם
+     * אין לו מופע עד אז. שמים אותו ב-skip, וכל המופעים עד אליו לא יצלצלו.
+     */
+    static long lastBefore(Alarm a, long after, long end, TimeZone tz, Zmanim.City city) {
+        long last = 0, t = after;
+        for (int i = 0; i < 1440; i++) {
+            long n = next(a, t, tz, city);
+            if (n == 0 || n >= end) break;
+            last = n;
+            t = n;
+        }
+        return last;
+    }
+
     /** האם השעון יכול לצלצל ביום הזה (לפי הימים בשבוע ולפי שבת/חג). */
     static boolean dayAllowed(Alarm a, Calendar day) {
         int dow = day.get(Calendar.DAY_OF_WEEK);

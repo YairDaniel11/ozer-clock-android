@@ -34,6 +34,8 @@ public final class RingService extends Service {
         int flags;
         String sound;
         int silence, snooze;
+        /** נודניקים אוטומטיים שנשארו (0 = אם לא עונים - מושתק ונרשם כפוספס). */
+        int repeatsLeft;
         long started;
     }
 
@@ -155,6 +157,25 @@ public final class RingService extends Service {
         return true;
     }
 
+    /**
+     * "כיבוי לכל היום": מכבה את השעון שמצלצל ואת השעונים שמחכים בתור (טיימרים נשארים), ומדלג על כל
+     * השעונים שעוד היו מצלצלים היום. מחר הכל חוזר כרגיל.
+     */
+    static void dismissDay(final Context c) {
+        if (Looper.myLooper() != Looper.getMainLooper()) {
+            main.post(new Runnable() {
+                @Override public void run() { dismissDay(c); }
+            });
+            return;
+        }
+        for (int k = queue.size() - 1; k >= 0; k--) {
+            if (!queue.get(k).timer) queue.remove(k);
+        }
+        Item it = current;
+        if (it != null && !it.timer) finishCurrent(c);
+        Clock.skipToday(c);
+    }
+
     /** שעונים שנמחקו: מוציאים מהתור, ואם אחד מהם מצלצל - עוצרים. */
     static void forget(final Context c, final Collection<Integer> ids) {
         main.post(new Runnable() {
@@ -266,6 +287,7 @@ public final class RingService extends Service {
         it.sound = a.sound;
         it.silence = a.silence;
         it.snooze = a.snooze;
+        it.repeatsLeft = Ring.autoSnooze(a.repeatsLeft, a.snooze, a.silence) ? a.repeatsLeft : 0;
         return it;
     }
 
@@ -325,7 +347,7 @@ public final class RingService extends Service {
         if (it.timer) {
             Store.get(c).deleteTimer(it.id);
             Clock.changed(c);
-        } else {
+        } else if (!Clock.autoSnooze(c, it.id)) {
             Alarm a = Store.get(c).alarm(it.id);
             if (a != null) Notifier.missed(c, a, "הושתק אחרי " + Schedule.duration(it.silence) + " בלי תגובה");
             Clock.dismiss(c, it.id);
